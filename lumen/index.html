@@ -40,7 +40,7 @@ main{padding:28px 0 56px}
 .primary,.secondary{height:46px;border-radius:12px;padding:0 23px;background:#9162ed;color:white;font-weight:700}
 .primary:hover{background:#a47af5;color:white}
 .secondary{background:#292932}
-.actions .round,.overlay{background:#20233499;border:1px solid #ffffff42;backdrop-filter:blur(9px);width:46px;height:46px;border-radius:12px}
+.actions .round,.overlay{background:#20233499;border:1px solid #ffffff42;width:46px;height:46px;border-radius:12px}
 .saved svg{fill:#c5a6ff;color:#c5a6ff}
 .bar{justify-content:space-between;gap:12px;margin:37px 0 19px}
 h2{font-weight:750;letter-spacing:-.05em;font-size:24px;display:flex;align-items:center;gap:9px}
@@ -52,7 +52,7 @@ article{position:relative;min-width:0}
 .work{width:100%;display:block;text-align:left}
 .pic{display:block;overflow:hidden;border-radius:14px;position:relative;margin-bottom:11px;background:#25252b;aspect-ratio:1}
 .work:hover .art{transform:scale(1.045)}
-.overlay{position:absolute;right:9px;top:9px;width:32px;height:32px;border:0;background:#0e0e196e;border-radius:50%;color:white}
+.overlay{position:absolute;right:9px;top:9px;width:32px;height:32px;border:0;background:#18172f99;border-radius:50%;color:white}
 .overlay svg{width:17px}
 .work strong{display:block;font-size:17px;font-weight:700;letter-spacing:-.04em;line-height:1.5}
 .tags{display:block;margin-top:5px;font-size:13px;font-weight:400;color:var(--muted)}
@@ -202,13 +202,60 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
  .hero p{font-size:14px}
  .hero .actions{margin-top:14px}
 }
+.cover.classic,.still-classics{background-image:url(assets/classics.webp)}
+.books{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:25px 20px}
+.source{display:block;color:#ceb3ff;font-size:13px;line-height:1.55;margin:3px 0;font-weight:600}
+.synopsis{color:#bdbbca;font-size:14px;font-weight:400;margin-top:9px;display:block;line-height:1.7}
+.shelf-title{margin:8px 0 22px}
+.shelf-title h2{font-size:28px}
+.shelf-title p{margin-top:8px;color:#c1bfcd}
+.details .byline{display:flex}
+.details .byline span{flex:none}
+.novel .speaker{color:#d5c0ff}
+.novel .avatar{width:32px;height:32px}
+.novel .identity .avatar{width:42px;height:42px}
+.novel .messages>.narrative:first-child{margin:7px auto 20px}
+.novel .options button:nth-child(3){border-color:#ffdb8f73;background:#382e21;color:#ffe5b7}
+.novel .options button:nth-child(3) svg{width:15px;height:15px;stroke:none;fill:currentColor}
+.novel .ending .narrative{margin-bottom:14px}
+.secret-tip{margin:0 auto 10px;color:#dbc2ff;max-width:430px;font-size:14px}
+.novel .ending>small{color:#d7d2e0}
+.novel .head .round:disabled{opacity:.32;cursor:default}
+.novel .book-actions{gap:8px;justify-content:center;flex-wrap:wrap}
+.novel .book-actions button{font-size:14px;padding:0 14px}
+.novel .book-actions button:first-child{color:#c9c7d4}
+.novel .book-actions button:last-child{flex:1;max-width:202px}
+@media(max-width:900px){
+ .books{grid-template-columns:repeat(2,minmax(0,1fr));gap:23px 14px}
+ .head{gap:18px}
+ nav{gap:18px}
+}
+@media(max-width:760px){
+ .head{gap:0}
+ .books{gap:23px 13px}
+ .source{font-size:12px}
+ .synopsis{font-size:13px;margin-top:6px}
+ .shelf-title h2{font-size:23px}
+ .shelf-title p{font-size:13px}
+ .novel .book-actions button{padding:0 9px;font-size:13px}
+ .novel .options{display:grid;grid-template-columns:1fr 1fr}
+ .novel .options button{padding:8px 6px;line-height:1.45}
+ .novel .options button:nth-child(3){grid-column:span 2}
+ .novel .head .round{width:31px;height:31px}
+ .novel .identity .avatar{width:34px;height:34px}
+}
+@media(max-width:365px){
+ .novel .identity .avatar{display:none}
+ .novel .book-actions{gap:5px}
+}
 </style>
 <body>
 <div id="app"></div>
 <dialog id="modal"></dialog><div role="status" id="toast"></div>
 <script src="stories.js"></script>
 <script src="summoner.js"></script>
-<script src="scenes.js?v=crayon1"></script>
-<script src="app.js?v=crayon1"></script>
+<script src="classics.js?v=books1"></script>
+<script src="scenes.js?v=books1"></script>
+<script src="app.js?v=books1"></script>
 </body>
 </html>

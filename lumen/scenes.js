@@ -1,5 +1,11 @@
 // Scenes are derived from saved choices so replay and resume show the same frames.
 const sceneSheets = {
+ classics: {cols:4,rows:4,labels:[
+  '돋보기를 든 홈즈','볼이 붉어진 다아시','시계를 든 흰토끼','창가의 드라큘라 백작',
+  '진흙에 찍힌 발자국','다아시의 편지','한 입 베어 문 딸기 타르트','촛불만 비치는 거울',
+  '황야의 호루라기','장갑과 장미','흰토끼의 회중시계','귀퉁이가 사라진 초대장',
+  '황야를 뛰는 검은 개','장미를 내미는 다아시','나팔을 부는 흰토끼','성으로 날아가는 백작'
+ ]},
  cast: {cols:3, rows:3, offset:3, labels:[
   '소환진에서 나타난 세리아','장난스레 윙크하는 연화','미소 짓는 베라',
   '빗자루를 쥐고 얼굴을 붉힌 세리아','검을 뽑아 든 연화','공간의 문을 연 베라'
@@ -17,6 +23,13 @@ const sceneSheets = {
 }
 
 function chatScene(story,turn,choice,speaker){
+ const s=stories[story]
+ if(s.original){
+  if(turn===0)return ['classics',s.column]
+  if(turn===1)return ['classics',s.column+4*(choice+1)]
+  if(turn===4)return ['classics',s.column+12]
+  return null
+ }
  if(story!==featured){
   if(turn!==1)return null
   return ['clues',story*2+choice]
