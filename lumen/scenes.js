@@ -1,5 +1,11 @@
 // Scenes are derived from saved choices so replay and resume show the same frames.
 const sceneSheets = {
+ fantasy: {cols:4,rows:4,labels:[
+  '푸른 게이트 앞의 강해리','마지막 회차의 한이준','객잔의 천마 백무영','눈 내리는 성 앞의 카일 로엔',
+  '던전에 도착한 배달 가방','금이 간 회중시계','검게 변한 은젓가락','보라색 보석이 박힌 약혼반지',
+  '던전 바닥에 꽂힌 부러진 검','회차를 기록한 수첩','용을 새긴 마교의 옥새','붉은 밀랍으로 봉한 계약서',
+  '푸른 전격으로 출구를 여는 강해리','아침 햇살 아래 손을 내미는 한이준','만두를 집어 든 백무영','첫 춤을 청하는 카일 로엔'
+ ]},
  classics: {cols:4,rows:4,labels:[
   '돋보기를 든 홈즈','볼이 붉어진 다아시','시계를 든 흰토끼','창가의 드라큘라 백작',
   '진흙에 찍힌 발자국','다아시의 편지','한 입 베어 문 딸기 타르트','촛불만 비치는 거울',
@@ -24,10 +30,11 @@ const sceneSheets = {
 
 function chatScene(story,turn,choice,speaker){
  const s=stories[story]
- if(s.original){
-  if(turn===0)return ['classics',s.column]
-  if(turn===1)return ['classics',s.column+4*(choice+1)]
-  if(turn===4)return ['classics',s.column+12]
+ if(s.unlock){
+  const sheet=s.webnovel?'fantasy':'classics'
+  if(turn===0)return [sheet,s.column]
+  if(turn===1)return [sheet,s.column+4*(choice+1)]
+  if(turn===4)return [sheet,s.column+12]
   return null
  }
  if(story!==featured){

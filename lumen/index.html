@@ -204,6 +204,7 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
  .hero p{font-size:14px}
  .hero .actions{margin-top:14px}
 }
+.cover.fantasy,.still-fantasy{background-image:url(assets/fantasy.webp)}
 .still-classics{background-image:url(assets/classics.webp?v=paint1)}
 .books{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:25px 20px}
 .source{display:block;color:#ceb3ff;font-size:13px;line-height:1.55;margin:3px 0;font-weight:600}
@@ -250,6 +251,10 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
  .novel .identity .avatar{display:none}
  .novel .book-actions{gap:5px}
 }
+@media(max-width:365px){
+ .bar:has(+.books) h2{font-size:17px;gap:5px}
+ .bar:has(+.books) .subtle{font-size:12px}
+}
 </style>
 <body>
 <div id="app"></div>
@@ -257,7 +262,8 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
 <script src="stories.js"></script>
 <script src="summoner.js"></script>
 <script src="classics.js?v=books1"></script>
-<script src="scenes.js?v=paint1"></script>
-<script src="app.js?v=paint1"></script>
+<script src="fantasy.js?v=gate1"></script>
+<script src="scenes.js?v=gate1"></script>
+<script src="app.js?v=gate1"></script>
 </body>
 </html>

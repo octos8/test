@@ -23,9 +23,12 @@ if(state.chats[featured] && state.chats[featured].version!==summoner.version){
 function save(){try{localStorage.setItem('lumen.demo.v1',JSON.stringify(state))}catch{persist=false}}
 function notify(msg){toast.textContent=msg;clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',1800)}
 let page=0,filter="전체",query="",current=0,scrollYBefore=0
-const tabs=["홈","탐색","내 서재","명작"]
-const bookIds=classics.map(s=>stories.indexOf(s))
+const tabs=["홈","탐색","내 서재","웹소설"]
+const bookIds=fantasy.map(s=>stories.indexOf(s))
 function art(i,cl=''){
+ if(stories[i].webnovel){
+  return `<span aria-hidden="true" class="art cover fantasy ${cl}" style="${tileStyle(stories[i].column,4,4)}"></span>`
+ }
  // Classic novels occupy the top row, then the original stories in library order.
  const cover=stories[i].column??(4+i)
  return `<span aria-hidden="true" class="art cover ${cl}" style="${tileStyle(cover,4,3)}"></span>`
@@ -45,7 +48,7 @@ function go(p,tab='전체',resetScroll=true){
  if(modal.open)modal.close()
  page=p;filter=tab;query=''
  if(resetScroll){
-  const hash=page===3?'#classics':''
+  const hash=page===3?'#fantasy':''
   if(location.hash!==hash)history.replaceState({page},'',location.pathname+location.search+hash)
  }
  app.innerHTML=`<header><div class="frame head"><button class="logo" onclick="go(0)" aria-label="루멘 홈">${svg('logo')}Lumen</button>
@@ -66,28 +69,28 @@ function searchFor(v){
 }
 function card(i){
  const s=stories[i],log=state.chats[i]
- const subtitle=page===2&&log?(log.turn===s.steps.length?'결말 · '+s.ends[log.end]:'진행 중 · '+log.turn+'/'+s.steps.length):s.tags.slice(0,2).map(tag=>'#'+tag).join('　')
+ const subtitle=page===2&&log?(log.turn===s.steps.length?'결말 · '+s.ends[log.end]:'진행 중 · '+log.turn+'/'+s.steps.length):s.tags.slice(s.webnovel?1:0,s.webnovel?3:2).map(tag=>'#'+tag).join('　')
  return `<article><button class="work" onclick="details(${i})"><span class="pic">${art(i)}</span>
- ${s.original?`<span class="source">${s.original}</span>`:''}<strong>${s.title}</strong>
+ ${s.webnovel?`<span class="source">${s.tags[0]} · ${s.actor}</span>`:s.original?`<span class="source">${s.original}</span>`:''}<strong>${s.title}</strong>
  ${page===3?`<span class="synopsis">${s.hook}</span>`:`<span class="tags">${subtitle}</span>`}</button>${bookmark(i,'overlay')}</article>`
 }
 function shelf(){
  const heading=page===3
-  ? `<div class="shelf-title"><h2>${svg('pages')}명작 리메이크</h2><p>주인공이 되어 다섯 번의 선택으로 결말을 바꿔 보세요. 작품마다 숨은 결말이 하나씩 있어요.</p></div>`
-  : `<div class="bar"><h2>${svg('pages')}명작 리메이크</h2><button class="subtle" onclick="go(3)">모아 보기${svg('right')}</button></div>`
- return heading+`<section class="books" aria-label="명작 리메이크">${bookIds.map(card).join('')}</section>`
+  ? `<div class="shelf-title"><h2>${svg('pages')}한국 판타지 웹소설</h2><p>다섯 번의 선택으로 결말이 갈려요. 숨은 선택지가 열리면 금빛으로 표시돼요.</p></div>`
+  : `<div class="bar"><h2>${svg('pages')}한국 판타지 웹소설</h2><button class="subtle" onclick="go(3)">모아 보기${svg('right')}</button></div>`
+ return heading+`<section class="books" aria-label="한국 판타지 웹소설">${bookIds.map(card).join('')}</section>`
 }
 const startLabel=i=>state.chats[i]?(state.chats[i].turn===stories[i].steps.length?'결말 다시 보기':'이어서 대화하기'):'스토리 시작'
 function catalog(){
  const home=page===0,lib=page===2
- const filters=lib?['전체','내 대화','찜한 작품']:['전체','명작 리메이크','헌터물','로맨스','판타지','미스터리','SF','무협']
+ const filters=lib?['전체','내 대화','찜한 작품']:['전체','웹소설','헌터물','회귀물','로판','로맨스','판타지','미스터리','SF','무협']
  const footer=`<footer class="foot">Lumen　·　스토리챗 체험판　·　${persist?'진행 기록은 이 브라우저에만 저장돼요.':'저장이 차단되어 탭을 닫으면 기록이 사라져요.'}</footer>`
  if(page===3){
   document.querySelector('#catalog').innerHTML=shelf()+footer
   return
  }
  const logs=Object.keys(state.chats).map(Number).sort((a,b)=>state.chats[b].time-state.chats[a].time)
- let list=home?[0,1,2,3,4,5,6]:lib?(filter==='내 대화'?logs:filter==='찜한 작품'?state.saved:[...new Set([...logs,...state.saved])]):[featured,...stories.map((_,i)=>i).filter(i=>i!==featured)].filter(i=>{
+ let list=home?[0,1,2,3,4,5,6]:lib?(filter==='내 대화'?logs:filter==='찜한 작품'?state.saved:[...new Set([...logs,...state.saved])]):[featured,...stories.map((_,i)=>i).filter(i=>i!==featured&&!stories[i].original)].filter(i=>{
   const s=stories[i];return (filter==='전체'||s.tags.includes(filter))&&[s.title,s.actor,s.hook,s.original,s.author,s.role,...(s.cast||[]).map(c=>c.role),...s.tags].join(' ').toLowerCase().includes(query)
  })
  document.querySelector('#catalog').innerHTML=`${home?`<section class="hero"><div class="hero-copy"><div class="eyebrow">${svg('spark')}신작 공개 · 헌터물</div>
@@ -103,7 +106,7 @@ function details(i){
  const s=stories[i]
  modal.innerHTML=`<div class="banner ${s.cast?'together':''}">${art(i)}<button aria-label="닫기" class="round close" onclick="modal.close()">${svg('x')}</button></div>
  <div class="sheet">${s.tags.map(t=>`<span class="tag">#${t}</span>`).join('')}<h2>${s.title}</h2><p>${s.hook}</p>
- <div class="details">${s.original?`<div class="byline"><span>원작</span>${s.author} 《${s.original}》 (${s.year})</div>`:''}<div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>체험 분량</span>선택 ${s.steps.length}회 · 결말 ${s.ends.length}개${s.original?' (숨은 결말 포함)':''}</div></div>
+ <div class="details">${s.original?`<div class="byline"><span>원작</span>${s.author} 《${s.original}》 (${s.year})</div>`:''}<div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>체험 분량</span>선택 ${s.steps.length}회 · 결말 ${s.ends.length}개${s.unlock?' (숨은 결말 포함)':''}</div></div>
  <div class="actions"><button class="primary" onclick="start(${i})">${svg('chat')}${startLabel(i)}</button>${bookmark(i)}</div></div>`
  modal.setAttribute('aria-label',s.title);modal.showModal()
 }
@@ -121,7 +124,7 @@ function leave(){
 window.onpopstate=e=>{
  if(modal.open)modal.close()
  if(e.state?.chat!=null&&state.chats[e.state.chat]){current=e.state.chat;renderChat();return}
- if(location.hash==='#classics'||classics.some(s=>location.hash==='#'+s.slug)){
+ if(isShelfLink()||linkedBook()){
   openShelfLink()
   return
  }
@@ -136,7 +139,7 @@ function restart(){
 }
 function rewind(){
  const log=state.chats[current]
- if(!stories[current].original||!log.turn)return
+ if(!stories[current].unlock||!log.turn)return
  log.history.pop()
  log.turn--
  delete log.end
@@ -145,7 +148,7 @@ function rewind(){
  renderChat()
 }
 function choicesAt(s,t){
- if(s.original)return bookOptions(s,state.chats[current].history)
+ if(s.unlock)return bookOptions(s,state.chats[current].history)
  if(s.finale && t===s.steps.length-1)return s.finale
  const [a,b,patternA,patternB]=s.steps[t]
  return [[a,patternA],[b,patternB]]
@@ -180,7 +183,7 @@ function statusLine(s,history){
 }
 function renderChat(){
  const s=stories[current],log=state.chats[current],t=log.turn,done=t===s.steps.length
- const book=!!s.original
+ const book=!!s.unlock
  const say=(text,speaker=0,frame=null)=>{
   const person=s.cast?.[speaker]
   const name=person?`<div class="speaker">${portrait(person)}${person.name} · ${person.role}</div>`:book?`<div class="speaker">${art(current,'avatar')}${s.actor}</div>`:`<small>${s.actor}</small>`
@@ -228,8 +231,14 @@ if(history.state?.chat!=null&&state.chats[history.state.chat]){
 }else if(location.hash)openShelfLink()
 else go(0)
 
+function linkedBook(){
+ return stories.find(s=>s.slug&&location.hash==='#'+s.slug)
+}
+function isShelfLink(){
+ return location.hash==='#fantasy'||location.hash==='#classics'
+}
 function openShelfLink(){
- const direct=classics.find(s=>location.hash==='#'+s.slug)
- go(direct||location.hash==='#classics'?3:0)
+ const direct=linkedBook()
+ go(direct||isShelfLink()?3:0)
  if(direct)details(stories.indexOf(direct))
 }

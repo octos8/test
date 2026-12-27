@@ -1,9 +1,12 @@
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path')
 const assert=require('node:assert/strict')
-const script=['stories.js','summoner.js','classics.js','scenes.js'].map(file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')).join('\n')
+const script=['stories.js','summoner.js','classics.js','fantasy.js','scenes.js'].map(file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')).join('\n')
 const {stories,chatScene,sceneSheets,bookOptions,featured}=vm.runInNewContext(script+'\n;({stories,chatScene,sceneSheets,bookOptions,featured})')
 assert.equal(featured,7)
-assert.equal(stories.length,12)
+assert.equal(stories.length,16)
+assert.equal(stories.filter(s=>!s.original).length,12)
+assert.equal(stories[8].slug,'holmes')
+assert.equal(stories[12].slug,'delivery')
 function checkBook(s){
  const endings=new Set()
  const illustrations=new Set()
@@ -20,7 +23,7 @@ function checkBook(s){
    const frame=chatScene(stories.indexOf(s),turn,choice)
    if(frame){
     const [sheet,index]=frame
-    assert.equal(sheet,'classics')
+    assert.equal(sheet,s.webnovel?'fantasy':'classics')
     assert.equal(index%4,s.column)
     assert(sceneSheets[sheet].labels[index])
     illustrations.add(index)
@@ -41,7 +44,7 @@ function checkBook(s){
  console.log(s.title,paths,'paths',endings.size,'endings')
 }
 for(const s of stories){
- if(s.original){checkBook(s);continue}
+ if(s.unlock){checkBook(s);continue}
  const reached=new Set()
  const paths=2**(s.steps.length-1)*s.ends.length
  for(let route=0;route<paths;route++){
