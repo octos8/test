@@ -119,6 +119,15 @@ try{
   return provider(url,options)
  })
  assert.equal(attempts,2)
+ let echoes=0
+ await writeTurn({url:'https://example.invalid',model:'test'},previous,'왼쪽만 막아줘 (무전기를 든다)',async (url,options)=>{
+  echoes++
+  if(echoes===1)return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({
+   scene:'청운역',memory:'승강장',lines:[{speaker:'세리아',text:'왼쪽만 막아줘. 무전기를 든다.'}]
+  })}}]}))
+  return provider(url,options)
+ })
+ assert.equal(echoes,2)
 
  await assert.rejects(writeTurn({url:'https://example.invalid',model:'test'},[],'시험',async()=>new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}))))
  console.log('AI response contract, credit accounting, duplicate requests, error recovery, session isolation and refill passed')
