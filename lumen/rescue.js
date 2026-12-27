@@ -3,7 +3,22 @@
 const rescueIntro='밤 11시 48분, 청운역. 막차를 기다리다 3번 선로에 게이트가 열렸다. 지상으로 올라가는 셔터가 잠기고, 역무원의 다급한 무전이 들린다. “대합실에 두 명, 승강장 끝에 한 명이 갇혔어요.”\n\n구조대가 도착하기 전에 검은 마수가 승강장으로 올라올 기세다. F급 소환사인 나는 평소 훈련하던 방어 정령을 불렀다. 그런데 금빛 소환진에서 걸어 나온 건 은발의 여왕이었다.\n\n[고유 특성 · S급 여성 소환수와만 연결됩니다. 계약은 상대가 동의해야 성립합니다.]'
 const rescueFirst='세리아예요. 빙결의 여왕이라 불리죠. 당신이 소환진 너머로 사람을 살려 달라고 한 말, 들었어요. 저기 검은 발톱 보여요? 제가 막는 동안 함께 세 사람을 빼낼 수 있어요.'
 const rescueHook='막차가 끊기기 직전, 선로에 게이트가 열렸다. 갇힌 승객 세 명을 구하려고 소환진을 열었더니, S급 빙결의 여왕이 응답했다.'
-const rescueCast=['세리아','연화','베라']
+const rescueCast=rescueRoster.map(person=>person.name)
+const rescueVoice=index=>{
+ const person=rescueRoster[index]
+ const voice=person.voice||voices[person.voiceKey]
+ return {...voice,who:voice.who||person.arrival}
+}
+const rescuePolite=index=>[0,3,6].includes(index)
+const specialtyWords=[
+ /얼려|얼리|엄호|막아/,
+ /마수|괴물|시선|막아|시간|엄호/,
+ /통로|대피로|출구|포탈|포털|길을|열어/,
+ /지혈|치유(?!의성녀|사)|치료|부상|응급처치|살펴|아파/,
+ /엄호|화살|견제|사격|쏴|쏜|쏘|저격|바람막/,
+ /흔적|정찰|탐색|추적(?!자)|찾아|조사|기록|발자국/,
+ /지탱|받쳐|받치|보호|엄호|엄폐|지켜|붕괴|방패(?!기사)|셔터/,
+]
 const rescueLocations=['승강장','역무실','대합실','개찰구','선로','지상','정거장 카페','강변','협회']
 const rescueMissions=[
  {place:'청운역',threat:'선로의 마수',people:['대합실의 승객 두 명','승강장 끝의 승객 한 명'],count:3,clue:'역무실 출입 기록에는 사고 직전 승인된 실험 번호가 찍혀 있다. 요청자는 협회 소환 연구팀이다.'},
@@ -12,13 +27,15 @@ const rescueMissions=[
  {place:'서쪽 버스 차고지',threat:'버스 사이를 달리는 그림자 짐승',people:['정비실의 직원 두 명','막차의 기사 한 명'],count:3,clue:'마지막 블랙박스에 안전장치를 끄라고 지시한 무전이 남았다. 현장 증언을 받으면 협회에 제출할 수 있다.'},
 ]
 function newRescue(){
- return {active:true,turns:[],world:{mission:0,place:'승강장',risk:1,barrier:0,contact:false,route:'',saved:[],sealed:false,clues:[],trust:[1,0,0],present:[0],contracts:[],speaker:0,incidents:0,name:'',favorite:'',more:''}}
+ return {active:true,turns:[],world:{mission:0,place:'승강장',risk:1,barrier:0,contact:false,route:'',saved:[],sealed:false,clues:[],trust:rescueRoster.map((_,index)=>index===0?1:0),present:[0],contracts:[],speaker:0,incidents:0,name:'',favorite:'',more:''}}
 }
 function rescueIntent(text){
  const compact=folded(text)
  // Treat a question about an action as dialogue. Invitations and polite requests can act.
  if(/^(아니요?|아뇨|싫어요?|거절|하지마세요?)$/.test(compact)||/하지말|하지마|안할래|안해도|지않|기싫|할생각없|말고다른|못하겠/.test(compact))return 'decline'
- if(/^(응|네|좋아|그래|그래요|알겠어|알겠어요|그러자|부탁해|그래줘)$/.test(compact))return 'agree'
+ if(/아이[씨시]|아[씨시]$|미치겠|미치겠다|답답해|짜증|열받|왜이래/.test(compact))return 'frustrated'
+ if(/^(?:제발|그럼|이제|그냥)?(?:그냥(?:좀)?해|알아서(?:좀)?해|네가해|맡길게|그대로해|진행해|어서해|빨리해)(?:주세요|줘|요)?$/.test(compact))return 'delegate'
+ if(/^(응|네|좋아|그래|그래요|알겠어|알겠어요|그러자|부탁해|그래줘|ㅇㅋ|ㅇㅇ|ㄱㄱ)$/.test(compact))return 'agree'
  if(/어디(있|에있)|왜|누구야|무슨뜻|몇명|어떻게(생각|된거|할수)|있나요|가능해|할수있|열수있|갈수있|구할수있|갈수없|할거야|하면어떻게/.test(compact))return 'talk'
  if(/현장(으로)?돌아|다시들어가|역(으로)?돌아|현장으로복귀/.test(compact))return 'return'
  if(/게이트|균열/.test(compact)&&/궤적|관찰/.test(compact))return 'search'
@@ -48,11 +65,14 @@ function rescueIntent(text){
 function rescueTurn(old,raw){
  const w=structuredClone(old)
  const text=folded(raw)
- const named=rescueCast.findIndex(n=>text.includes(n))
+ const names=namedSummons(raw)
+ const named=names[0]??-1
  const selected=named<0?w.speaker:named
  const present=w.present.includes(selected)
  let speaker=present?selected:w.speaker
  let intent=rescueIntent(raw)
+ const invitations=requestedSummons(raw)
+ if(invitations.length&&intent!=='decline')intent='summon'
  const m=rescueMissions[w.mission%rescueMissions.length]
  const frame=w.saved.length===m.count?'여유':'위험'
  const lines=[]
@@ -77,38 +97,107 @@ function rescueTurn(old,raw){
  }
  const reset=(symbol)=>{
   w.mission++;w.incidents++
-  w.place='현장 입구';w.risk=1;w.barrier=0;w.contact=false;w.route='';w.saved=[];w.sealed=false
+  w.place='현장 입구';w.treated=false;w.risk=1;w.barrier=0;w.contact=false;w.route='';w.saved=[];w.sealed=false
   const site=rescueMissions[w.mission%rescueMissions.length]
   tell('새 구조 요청 · '+site.place+'\n'+site.people.join('과 ')+'이 연락을 기다린다. 안쪽에는 '+site.threat+'이 보인다.')
   speak(symbol,0)
  }
+ if(intent==='frustrated'){
+  const left=m.count-w.saved.length
+  const same=w.lastTopic==='frustrated'
+  w.lastTopic='frustrated'
+  if(left){
+   speak(same?'잠깐 숨 돌려요. 남은 '+left+'명은 제가 위치부터 확인해 볼게요.':'급한데 말이 엇갈려서 답답하셨겠어요. 아직 '+left+'명이 안에 있어요. 제가 구조를 맡아도 돼요.',0)
+  }else{
+   speak('많이 답답했겠어요. 사람들은 전원 안전해요. 잠깐 쉬어도 괜찮아요.',0)
+  }
+  return end()
+ }
+ if(intent==='delegate'){
+  if(w.pending)intent=w.pending
+  else if(w.saved.length<m.count)intent='save'
+  else if(!w.sealed)intent='seal'
+  else{speak('필요한 조치는 마쳤어요. 제가 구조대에 마지막으로 확인하고 올게요.',0);return end()}
+ }
  if(intent==='agree'&&w.pending)intent=w.pending
  if(intent!=='talk'&&intent!=='agree')delete w.pending
+ const specialty=index=>{
+  if(index===3){
+   if(w.treated){speak('응급처치는 마쳤어요. 환자들은 걸음을 옮길 수 있어요.',3);return}
+   if(w.saved.length===m.count){speak('안전선에 있는 분들을 다시 살펴볼게요.',3);return}
+   w.treated=true
+   w.contact=true
+   tell('리엘이 다친 승객의 발목을 고정하고 통증을 가라앉혔다. '+m.people.join(', ')+'의 위치가 확인됐다.')
+   speak('상태를 확인했어요. 부축할 분 곁에 제가 붙을게요.',3)
+   return
+  }
+  if(index===4){
+   if(w.sealed){speak('적은 물러났어. 활은 내려 둘게.',4);return}
+   w.barrier=Math.max(w.barrier,4)
+   w.risk=Math.max(0,w.risk-2)
+   tell('카린의 바람 화살이 먼 거리에서 마수를 밀어냈다. 접근할 길이 열렸다.')
+   speak('저놈 시선은 내 쪽이야. 너희는 움직여!',4)
+   return
+  }
+  if(index===5){
+   w.contact=true
+   const hasClue=w.clues.includes(w.mission)
+   if(!hasClue)w.clues.push(w.mission)
+   tell('유라가 어둠에 남은 발자국을 따라 '+m.people.join(', ')+'을 찾아냈다.'+(!hasClue?' '+m.clue:''))
+   speak('발자국과 목소리가 일치해. 이 길을 기억해 둬.',5)
+   return
+  }
+  if(index===6){
+   w.barrier=Math.max(w.barrier,5)
+   w.risk=Math.max(0,w.risk-1)
+   if(!w.route)w.route='노엘이 지탱하는 대피로'
+   tell('노엘이 강철 방패를 펼쳐 휘어진 출입구를 받쳤다. 안전선으로 이어지는 통로가 확보됐다.')
+   speak('사람이 다 지나갈 때까지 제가 여기 서 있겠습니다.',6)
+  }
+ }
+ if(/(소환(가능|할수있|목록|명단|리스트)|누구.{0,7}(소환|불러|부를)|다른소환수|소환수(는)?(누구|목록|명단|리스트)|소환수.{0,6}몇명)/.test(text)&&!invitations.length){
+  speak('소환진에 이름이 일곱 개 떠 있어요. '+rescueRoster.map(person=>person.name+'('+person.role+')').join(' · ')+'. 이름을 불러 요청해 보세요.',0)
+  return end()
+ }
  if(intent==='summon'){
-  const index=named>=0?named:/공간|마녀|거울/.test(text)?2:/빙결|얼음|여왕/.test(text)?0:1
-  if(w.present.includes(index)){
+  const targets=invitations.length?invitations:(named>=0?[named]:[])
+  if(!targets.length){
+   speak('누구를 부를까요? 소환진에 연결된 이름은 '+rescueCast.join(', ')+'예요.',0)
+   return end()
+  }
+  for(const index of targets){
    speaker=index
-   speak('이미 곁에 '+(index===0?'있어요. 말씀하세요.':'있어. 무슨 일이야?'))
-  }else{
-   w.present.push(index);w.trust[index]=1;speaker=index
-   const arrival=index===1?'연화야. 검이라면 내가 맡을게. 어디가 막혔는지만 알려 줘.':'베라야. 연결할 장소를 알려 주면 그곳에 문을 낼 수 있어.'
-   tell('소환진에 '+rescueCast[index]+'의 이름이 빛난다. 소환 요청을 받은 이가 직접 문을 열고 걸어 나왔다.')
-   speak(arrival,index,['cast',index])
-   if(/통로|대피로|출구|포탈|포털|길을|열어/.test(text)&&index===2){w.route='베라의 통로';tell('베라가 안전선까지 이어지는 통로를 열었다.', ['cast',5])}
-   if(/마수|괴물|시선|막아|시간|엄호/.test(text)&&index===1){w.barrier=3;w.risk=Math.max(0,w.risk-2);tell('연화가 검으로 바닥을 쳐 마수의 시선을 끈다.', ['cast',4])}
+   if(w.present.includes(index)){
+    speak(rescuePolite(index)?'이미 곁에 있어요. 말씀하세요.':'여기 있어. 무슨 일이야?')
+   }else{
+    w.present.push(index)
+    w.trust[index]=1
+    tell('소환진에 '+rescueCast[index]+'의 이름이 빛난다. 요청을 받은 이가 스스로 응해 걸어 나왔다.')
+    speak(rescueRoster[index].arrival,index,index<3?['cast',index]:['reinforcements',index-3])
+   }
+   if(specialtyWords[index].test(text)&&index>=3)specialty(index)
+   if(specialtyWords[index].test(text)&&index===2){w.route='베라의 통로';tell('베라가 안전선까지 이어지는 통로를 열었다.', ['cast',5])}
+   if(specialtyWords[index].test(text)&&index===1){w.barrier=3;w.risk=Math.max(0,w.risk-2);tell('연화가 검으로 바닥을 쳐 마수의 시선을 끈다.', ['cast',4])}
   }
   return end()
  }
  if(!present){
-  speak(rescueCast[selected]+'에게는 아직 소환 요청을 보내지 않았어요. '+(selected===1?'선로에서 시간을 벌어 줄 검성이죠.':'막힌 공간 사이에 문을 열 수 있어요.'),0)
+  const person=rescueRoster[selected]
+  speak(person.name+'는 아직 여기 없어요. '+person.role+'이고, '+person.ability+' 소환진에 이름을 불러 보세요.',0)
   return end()
  }
- if(intent==='intercom'){
-  if(w.saved.length===m.count){speak('안전선에 보낸 사람들 모두 무전에 응답했어요.',0);return end()}
-  if(w.contact){speak('모두 들었대요. 각자 자리를 지키고 있어요. '+m.people.join(', ')+'.',0);return end()}
+ if(intent!=='decline'&&speaker>=3&&specialtyWords[speaker].test(text)&&!/(왜|뭐야|누구|능력이뭐|도움이돼|할수있어|가능해|안(?:치료|막아|해))/.test(text)){
+  specialty(speaker)
+  w.trust[speaker]++
+  return end()
+ }
+ if(intent==='intercom'||/역무원|구조대원/.test(text)&&/대화|말을걸|연결|물어|안녕|듣/.test(text)){
+  const npc=/구조대원|구조대에|지원요청/.test(text)?'구조대원':'역무원'
+  if(w.saved.length===m.count){speak('안전선에서 인원 확인 끝났습니다. 전원 무사해요.',npc);return end()}
+  if(w.contact){speak('아직 같은 위치에서 기다리고 있습니다. '+m.people.join(', ')+'.',npc);return end()}
   w.contact=true
-  tell('“들려요. 움직이지 않고 기다릴게요.” '+m.people.join('과 ')+'의 위치가 확인됐다.')
-  speak('찾으러 갈 때 헤매지 않겠어요. 제가 한 명씩 이름을 확인할게요.',0)
+  speak('들립니다. '+m.people.join(', ')+'이 아직 안에 있습니다. 더 움직이지 말고 기다리라고 전해 둘게요.',npc)
+  speak('이제 찾아갈 방향을 알겠어요. 먼저 누구한테 갈지 정해요.',0)
   return end()
  }
  if(intent==='report'){
@@ -153,7 +242,7 @@ function rescueTurn(old,raw){
    w.route='베라의 통로'
    speak('연결했어. 이 문으로 보내면 안전선 밖이야.',2,['cast',5])
   }
-  if(w.saved.length===m.count){speak('이미 전원 안전해요. 방금 역무원이 인원 확인을 마쳤어요.',0);return end()}
+  if(w.saved.length===m.count){speak('안전선 인원 확인했습니다. 남은 실종자는 없습니다.','역무원');return end()}
   const last=/승강장|끝쪽|선로|안쪽|기사|안내원|지하/.test(text)
   const total=/모두|전원|세명|셋다|한꺼번|한명도|전부/.test(text)
   const range=Array.from({length:m.count},(_,k)=>k)
@@ -166,7 +255,7 @@ function rescueTurn(old,raw){
    tell('마수가 길목을 덮쳤다. 세리아가 순간적으로 얼음 난간을 세워 한 사람이 지나갈 틈을 만든다.')
   }
   w.saved.push(...targets)
-  tell(targets.length+'명을 '+(w.route||'직원용 계단')+'을 통해 안전선 밖으로 옮겼다.'+(w.saved.length<m.count?' 아직 '+(m.count-w.saved.length)+'명이 안에 있다.':''))
+  tell((w.treated?'응급처치를 마친 승객을 부축했다. ':'')+targets.length+'명을 '+(w.route||'직원용 계단')+'을 통해 안전선 밖으로 옮겼다.'+(w.saved.length<m.count?' 아직 '+(m.count-w.saved.length)+'명이 안에 있다.':''))
   w.trust[speaker]++;tick();setSafe();return end()
  }
  if(intent==='seal'||intent==='strike'){
@@ -185,13 +274,13 @@ function rescueTurn(old,raw){
   return end()
  }
  if(intent==='sign'){
-  if(w.contracts.includes(speaker)){speak(speaker===0?'이미 동의했어요. 필요할 때 제 이름을 불러 주세요.':'이미 네 편이야. 다시 도장 찍을 필요 없어.');return end()}
+  if(w.contracts.includes(speaker)){speak(rescuePolite(speaker)?'이미 동의했어요. 필요할 때 제 이름을 불러 주세요.':'이미 네 편이야. 다시 도장 찍을 필요 없어.');return end()}
   if(w.trust[speaker]<2){
-   speak(speaker===0?'오늘은 먼저 같이 움직여 보고 싶어요. 서로 어떤 사람인지 알게 되면 그때 제대로 대답할게요.':'내 이름부터 제대로 알아 둬. 같이 한 번 움직여 보고 계약 얘기하자.')
+   speak(rescuePolite(speaker)?'오늘은 먼저 같이 움직여 보고 싶어요. 서로 어떤 사람인지 알게 되면 그때 제대로 대답할게요.':'내 이름부터 제대로 알아 둬. 같이 한 번 움직여 보고 계약 얘기하자.')
    return end()
   }
   w.contracts.push(speaker)
-  speak(speaker===0?'좋아요. 명령에는 거절할 수 있고, 도움에는 대답할게요. 그 조건이라면 기꺼이 서명하죠.':'좋아. 네가 문을 열면 내가 가고 싶은 날 갈게. 친구로서 하는 계약이다.')
+  speak(rescuePolite(speaker)?'좋아요. 명령에는 거절할 수 있고, 도움에는 대답할게요. 그 조건이라면 기꺼이 서명하죠.':'좋아. 네가 문을 열면 내가 가고 싶은 날 갈게. 친구로서 하는 계약이다.')
   tell(rescueCast[speaker]+'와 정식 계약이 성립했다.')
   return end()
  }
@@ -216,9 +305,9 @@ function rescueTurn(old,raw){
   }else{
    const outing=/산책|강변/.test(text)?'강변':'정거장 카페'
    w.place=outing;w.trust[speaker]++
-   const v=voices[[7,'blade','witch'][speaker]]
+   const v=rescueVoice(speaker)
    tell(outing==='강변'?'강바람이 낮아졌다. 역 쪽 사이렌 소리도 멀어져 간다.':'카페 창가에 앉자 늦은 시간에도 따뜻한 잔이 나왔다.')
-   speak(outing==='강변'?v.want:'오늘은 '+v.food+(speaker===0?' 생각이 나요. 조금 더 얘기하다 갈까요?':' 먹고 싶다. 넌 어때?'))
+   speak(outing==='강변'?v.want:'오늘은 '+v.food+(rescuePolite(speaker)?' 생각이 나요. 조금 더 얘기하다 갈까요?':' 먹고 싶다. 넌 어때?'))
   }
   return end()
  }
@@ -241,16 +330,16 @@ function rescueTurn(old,raw){
  const given=playerName(raw)
  if(given){
   w.name=given;w.trust[speaker]++
-  speak(given+(speaker===0?' 님, 기억할게요. 다음엔 이름부터 부를게요.':', 기억했어. 나중에 또 물어봐.'))
+  speak(given+(rescuePolite(speaker)?' 님, 기억할게요. 다음엔 이름부터 부를게요.':', 기억했어. 나중에 또 물어봐.'))
   return end()
  }
- if(/(내|제)(이름|별명)|나를?뭐라고부/.test(text)){speak(w.name?w.name+(speaker===0?' 님, 맞죠? 처음 소개할 때 기억해 뒀어요.':'. 기억하고 있지.'):'아직 어떤 이름으로 부르면 좋을지 못 들었어요.');return end()}
+ if(/(내|제)(이름|별명)|나를?뭐라고부/.test(text)){speak(w.name?w.name+(rescuePolite(speaker)?' 님, 맞죠? 처음 소개할 때 기억해 뒀어요.':'. 기억하고 있지.'):'아직 어떤 이름으로 부르면 좋을지 못 들었어요.');return end()}
  const like=preference(raw,false)
- if(like){w.favorite=like;speak(like+(speaker===0?' 좋아하시는군요. 기억해 둘게요.':' 좋아하는구나. 다음에 같이 먹자.'));return end()}
+ if(like){w.favorite=like;speak(like+(rescuePolite(speaker)?' 좋아하시는군요. 기억해 둘게요.':' 좋아하는구나. 다음에 같이 먹자.'));return end()}
  if(/내가뭘좋아|좋아하는음식기억|내취향/.test(text)){speak(w.favorite?w.favorite+' 좋아한다고 했죠.':'아직 어떤 걸 좋아하는지 못 들었어요.');return end()}
- const v=voices[[7,'blade','witch'][speaker]]
+ const v=rescueVoice(speaker)
  const beats=[
-  [/왜(왔|여기|응|나를)|f급|에프급|등급|왜여자|미녀만|소환능력/,v===voices[7]?'소환룬이 등급을 묻지 않았어요. “저 사람들을 살리고 싶다”는 마음이 먼저 전해졌죠. 그 요청을 제가 고른 거예요.':v.who,v.why],
+  [/왜(왔|여기|응|나를)|f급|에프급|등급|왜여자|미녀만|소환능력/,speaker===0?'소환룬이 등급을 묻지 않았어요. “저 사람들을 살리고 싶다”는 마음이 먼저 전해졌죠. 그 요청을 제가 고른 거예요.':v.who,v.why],
   [/이름|누구|정체|직업|소개/,v.who,v.want],
   [/힘들|슬퍼|지쳤|아파|외로|그만/,v.care,v.hand],
   [/안무서|괜찮을|믿을|도와줄|지켜줄/,v.thanks,v.want],
@@ -258,10 +347,10 @@ function rescueTurn(old,raw){
   [/고마|감사|덕분/,v.thanks,v.want],
   [/좋아해|사랑해|보고싶|설레|사귀/,v.love,v.why],
   [/손잡|손을잡|기대|안아|포옹/,v.hand,v.care],
-  [/뭐먹|배고|좋아하는음식|취향/,v.food+(speaker===0?' 좋아해요.':' 좋아해.'),v.secret],
+  [/뭐먹|배고|좋아하는음식|취향/,v.food+(rescuePolite(speaker)?' 좋아해요.':' 좋아해.'),v.secret],
   [/안녕|반가|ㅎㅇ|처음/,v.hello,v.who],
   [/비밀|취미|심심|재밌/,v.secret,v.why],
-  [/능력|마법|스킬|할줄/,['얼음으로 마수를 막거나 사람이 지나갈 발판을 만들 수 있어요.','정확하게 벨 수 있어. 문을 열거나 발톱을 피하는 데 써 봐.','내가 닿을 수 있는 두 공간을 문 하나로 연결할 수 있어.'][speaker],v.want],
+  [/능력|마법|스킬|할줄/,rescueRoster[speaker].ability,v.want],
  ]
  const topic=beats.find(([pattern])=>pattern.test(text))
  if(topic){
@@ -274,9 +363,9 @@ function rescueTurn(old,raw){
   else{w.pending='shield';speak('그럼 제가 선로 쪽을 막아도 될까요? 당신이 따로 구상한 방법이 있으면 그걸 들을게요.',0)}
   return end()
  }
- const subject=raw.replace(/[<>]/g,'').trim().split(/\s+/).find(word=>word.length>1&&!/^(나는|내가|저는|우리|그럼|혹시|지금|먼저|진짜|오늘|근데|그냥)/.test(word))?.slice(0,20)
+ const remaining=m.count-w.saved.length
  speak(frame==='위험'
-  ?'말씀한 '+(subject?'“'+subject+'” ':'')+'쪽을 같이 봐요. 제가 어디를 맡으면 될까요?'
-  :subject?'“'+subject+'” 얘기군요. 그 이야기를 꺼낸 이유부터 듣고 싶어요.':'좋아요. 지금 어떤 생각이 드는지 더 들려줄래요?')
+  ?'제가 상황을 잘 따라갔는지 확인할게요. 지금 남은 승객 '+remaining+'명을 구하는 일부터 맡으면 될까요?'
+  :'앞에서 하신 말씀 중 어떤 부분을 이어서 얘기하고 싶은지 조금만 더 들려주세요.',0)
  return end()
 }

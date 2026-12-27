@@ -139,6 +139,31 @@ try{
  assert.equal(paused.scene,previous[0].scene)
  assert.equal(paused.memory,previous[0].memory)
  assert.match(paused.lines[0].text,/신발끈.*기다릴게요/)
+ const castResponse=(speaker,text)=>new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({
+  scene:'청운역',memory:'초동 구조 진행',lines:[{speaker,text}]
+ })}}]}))
+ let attemptsWithoutInvite=0
+ await assert.rejects(writeTurn({url:'https://example.invalid',model:'test'},[],'리엘은 누구야?',async ()=>{
+  attemptsWithoutInvite++
+  return castResponse('리엘','저를 부르셨나요?')
+ }))
+ assert.equal(attemptsWithoutInvite,2)
+ const summoned=await writeTurn({url:'https://example.invalid',model:'test'},[],'리엘을 소환해 줘',async (_,options)=>{
+  const data=JSON.parse(options.body)
+  const speakers=data.response_format.json_schema.schema.properties.lines.items.properties.speaker.enum
+  assert(speakers.includes('리엘'))
+  assert(speakers.includes('역무원'))
+  assert(!speakers.includes('카린'))
+  return castResponse('리엘','부상자를 데려와 주세요.')
+ })
+ assert.deepEqual(summoned.companions,[0,3])
+ const npc=await writeTurn({url:'https://example.invalid',model:'test'},[{player:'리엘을 소환해 줘',...summoned}],'역무원님, 들려요?',async (_,options)=>{
+  const data=JSON.parse(options.body)
+  assert.match(data.messages[0].content,/"동행":\["세리아","리엘"\]/)
+  return castResponse('역무원','예, 무전 잘 들립니다.')
+ })
+ assert.equal(npc.lines[0].speaker,'역무원')
+
 
 
  await assert.rejects(writeTurn({url:'https://example.invalid',model:'test'},[],'시험',async()=>new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}))))

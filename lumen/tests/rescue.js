@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
-const source=['voices','chat','rescue'].map(file=>fs.readFileSync(path.join(__dirname,'..',file+'.js'),'utf8')).join('\n')
+const source=['voices','chat','roster','rescue'].map(file=>fs.readFileSync(path.join(__dirname,'..',file+'.js'),'utf8')).join('\n')
 const {newRescue,rescueTurn}=vm.runInNewContext(source+'\n;({newRescue,rescueTurn})',{structuredClone})
 let state=newRescue().world
 function send(raw){
@@ -50,4 +50,38 @@ send('현장으로 돌아가자')
 assert.notEqual(state.place,'지상')
 send('통로를 통해 모두 대피시킨다')
 assert.equal(state.saved.length,3)
+state=newRescue().world
+assert.match(send('소환 목록 보여줘')[0].line,/리엘.*카린.*유라.*노엘/)
+assert(!state.present.includes(3))
+assert(!send('리엘은 누구야?').some(line=>line.who===3))
+send('리엘을 소환해 줘')
+assert(state.present.includes(3))
+assert.equal(state.speaker,3)
+send('리엘, 부상자를 치료해줘')
+assert(state.treated)
+assert(state.contact)
+send('카린을 소환해')
+send('카린, 마수를 화살로 견제해 줘')
+assert.equal(state.barrier,4)
+send('유라를 소환하고 발자국을 찾아 줘')
+assert(state.clues.includes(0))
+assert(state.present.includes(5))
+send('노엘을 소환해')
+send('노엘, 셔터를 받쳐 줘')
+assert.equal(state.route,'노엘이 지탱하는 대피로')
+assert.deepEqual([...state.present],[0,3,4,5,6])
+const older = newRescue().world
+older.trust=[1,0,0]
+state=older
+send('리엘과 노엘을 소환해')
+assert.deepEqual([...state.present],[0,3,6])
+assert(send('역무원에게 무전해').some(line=>line.who==='역무원'&&!line.art))
+state=newRescue().world
+state.saved=[0,1]
+assert(send('아이시').some(line=>line.line.includes('답답')))
+assert.equal(state.saved.length,2)
+assert(send('미치겠네').some(line=>line.line.includes('1명')))
+send('제발 그냥해')
+assert.equal(state.saved.length,3)
+assert(send('이게 어찌 된 노릇이람').every(line=>!line.line.includes('“이게”')))
 console.log('Rescue tracks, independent actions, recovery, persistent character memory, and new incidents passed')

@@ -71,7 +71,7 @@ function drawAi(notice=''){
  if(!aiLinked())return
  if(!aiPage){
   app.innerHTML=`<main class="ai-gate"><button class="round" aria-label="뒤로" onclick="aiBack()">${svg('back')}</button>
-  <h1>F급인 내 소환수는 S급</h1><p>대사를 쓰면 AI가 다음 장면을 이어 써요. 완료된 응답마다 1크레딧이 차감됩니다. AI 응답을 위해 대화가 모델 서비스로 전송됩니다.</p>
+  <h1>F급인 내 소환수는 S급</h1><p>대사를 쓰면 AI가 다음 장면을 이어 써요. AI 답변 모드는 무료 스토리와 대화 기록을 따로 저장합니다. 완료된 응답마다 1크레딧이 차감됩니다. AI 응답을 위해 대화가 모델 서비스로 전송됩니다.</p>
   <form class="ai-code" onsubmit="resumeAi(event)">
   <label for="ai-code">플레이 코드</label>
   <input id="ai-code" type="password" name="code" autocomplete="off" spellcheck="false" required>
@@ -85,15 +85,17 @@ function drawAi(notice=''){
  <div class="speaker">${portrait(summoner.cast[0])}세리아 · 빙결의 여왕</div>${sceneMarkup(['cast',0])}<div class="bubble">${escapeHTML(rescueFirst)}</div>`
  const lines=turn=>turn.lines.map(({speaker,text})=>{
   if(speaker==='서술')return `<p class="narrative event">${escapeHTML(text)}</p>`
-  const person=summoner.cast.find(c=>c.name===speaker)
-  return `<div class="speaker">${person?portrait(person):''}${escapeHTML(speaker)}</div><div class="bubble">${escapeHTML(text)}</div>`
+  const index=rescueRoster.findIndex(person=>person.name===speaker)
+  const person=rescueRoster[index]
+  const speakerHeader=person?`${rescuePortrait(index)}${person.name} · ${person.role}`:escapeHTML(speaker)
+  return `<div class="speaker ${person?'':'npc-speaker'}">${speakerHeader}</div><div class="bubble">${escapeHTML(text)}</div>`
  }).join('')
  const logged=aiTurns.map(turn=>`<div class="rescue-turn"><div class="bubble mine">${escapeHTML(turn.player)}</div>${lines(turn)}</div>`).join('')
  app.innerHTML=`<div class="chat rescue ai-chat">
  <div class="head row"><button class="round" aria-label="뒤로" onclick="aiBack()">${svg('back')}</button>
  <div class="identity">${art(featured,'avatar')}<div><b>${summoner.title}</b><small>${escapeHTML(status)}</small></div></div>
  <button class="subtle ai-logout" onclick="closeAi()" ${aiBusy?'disabled':''}>코드 변경</button></div>
- <div class="hud" aria-live="polite">남은 크레딧 ${aiCredits} · 응답당 1</div>
+ <div class="hud" aria-live="polite">남은 크레딧 ${aiCredits} · 응답당 1 ${summonRosterButton()}</div>
  <section class="messages" role="log" aria-label="AI 대화 내용">
  ${aiEarlier?'<button class="secondary ai-older" onclick="loadAiEarlier()">이전 대화 보기</button>':''}${intro}${logged}
  ${aiBusy&&aiDraft?`<div class="bubble mine">${escapeHTML(aiDraft.player)}</div><p class="narrative">다음 장면을 쓰는 중…</p>`:''}</section>

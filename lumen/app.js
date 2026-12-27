@@ -367,11 +367,29 @@ document.addEventListener('keydown',event=>{
  }
 })
 
+function rescuePortrait(index){
+ if(index<3)return portrait(summoner.cast[index])
+ return `<i class="art face reserve-face" aria-hidden="true" style="${tileStyle(index-3,2,2)}"></i>`
+}
+
+function openSummonRoster(){
+ const fromDetails=modal.open
+ modal.innerHTML=`<div class="sheet toc"><h2>S급 소환수 ${rescueRoster.length}명</h2>
+ <button class="round close" type="button" aria-label="${fromDetails?'작품 소개로 돌아가기':'닫기'}" onclick="modal.close()${fromDetails?';rescueDetails()':''}">${svg(fromDetails?'back':'x')}</button>
+ <p>이름을 불러 소환을 요청해 보세요.</p>
+ <div class="summon-roster">${rescueRoster.map((person,index)=>`<article>${rescuePortrait(index)}<div><b>${person.name}</b> · ${person.role}<small>${person.ability}</small></div></article>`).join('')}</div></div>`
+ modal.setAttribute('aria-label','소환수 명단')
+ if(!modal.open)modal.showModal()
+}
+function summonRosterButton(label='소환 명단'){
+ return `<button type="button" class="subtle roster-trigger" onclick="openSummonRoster()">${label}</button>`
+}
+
 function rescueDetails(){
  modal.innerHTML=`<div class="banner together">${art(featured)}<button aria-label="닫기" class="round close" onclick="modal.close()">${svg('x')}</button></div>
  <div class="sheet"><span class="tag">#헌터물</span><span class="tag">#자유진행</span><h2>${summoner.title}</h2>
  <p>${rescueHook}</p><div class="details"><div><span>내 역할</span>마력이 1인 F급 소환사</div><div><span>첫 목표</span>청운역에서 갇힌 승객 세 명 구조</div>
- ${summoner.cast.map(person=>`<div class="cast">${portrait(person)} ${person.name} · S급 ${person.role}</div>`).join('')}</div>
+ <div><span>소환 가능</span>${summonRosterButton('S급 소환수 '+rescueRoster.length+'명 보기')}</div></div>
  <div class="actions"><button class="primary" onclick="start(${featured})">${svg('chat')}${startLabel(featured)}</button>${bookmark(featured)}</div>${aiEntry()}</div>`
  modal.setAttribute('aria-label',summoner.title)
  modal.showModal()
@@ -393,22 +411,24 @@ function renderRescue(){
  const world=session.world
  const incident=rescueMissions[world.mission%rescueMissions.length]
  const bubble=(line,who,artFrame)=>{
-  const person=summoner.cast[who]
+  const person=typeof who==='number'?rescueRoster[who]:null
+  if(typeof who==='string')return `<div class="speaker npc-speaker">${escapeHTML(who)}</div><div class="bubble">${escapeHTML(line)}</div>`
   if(!person)return `${sceneMarkup(artFrame)}<p class="narrative event">${escapeHTML(line)}</p>`
-  return `<div class="speaker">${portrait(person)}${person.name} · ${person.role}</div>${sceneMarkup(artFrame)}<div class="bubble">${escapeHTML(line)}</div>`
+  return `<div class="speaker">${rescuePortrait(who)}${person.name} · ${person.role}</div>${sceneMarkup(artFrame)}<div class="bubble">${escapeHTML(line)}</div>`
  }
  const transcript=session.turns.map(({user,lines})=>
   `<div class="rescue-turn"><div class="bubble mine">${escapeHTML(user)}</div>${lines.map(({line,who,art})=>bubble(line,who,art)).join('')}</div>`
  ).join('')
  const status=[world.mission===0&&world.place==='승강장'?'청운역 승강장':world.place,'구조 '+world.saved.length+'/'+incident.count,world.sealed?'게이트 폐쇄':'게이트 개방']
  if(world.route)status.push('대피로 확보')
+ if(world.treated)status.push('응급처치 완료')
  app.innerHTML=`<div class="chat rescue"><div class="head row"><button class="round" aria-label="뒤로" onclick="leave()">${svg('back')}</button>
  <div class="identity">${art(featured,'avatar')}<div><b>${summoner.title}</b><small>${session.turns.length?`${session.turns.length}턴 · `:""}${incident.place}</small></div></div>
  <button class="round" aria-label="마지막 턴 되돌리기" title="마지막 턴 되돌리기" onclick="rewind()" ${session.turns.length?'':'disabled'}>${svg('undo')}</button>
  <button class="round" aria-label="처음부터" onclick="restart()">${svg('reset')}</button></div>
- <div class="hud" aria-label="현장 상황">${status.map(label=>`<span>${label}</span>`).join('')}${aiEntry('subtle')}</div>
+ <div class="hud" aria-label="현장 상황">${status.map(label=>`<span>${label}</span>`).join('')}${summonRosterButton()}</div>
  <section class="messages" role="log" aria-label="대화 내용"><div class="narrative rescue-intro">${rescueIntro}</div>${bubble(rescueFirst,0,['cast',0])}${transcript}</section>
- <section class="chatfoot"><form class="composer" onsubmit="event.preventDefault();sendLine(this)"><input id="line" name="line" aria-label="내 대사나 행동" maxlength="250" autocomplete="off" enterkeyhint="send" placeholder="대사나 행동을 입력하세요"><button class="round" aria-label="보내기">${svg('send')}</button></form></section></div>`
+ <section class="chatfoot">${aiAvailable()?'<div class="mode-strip"><span>무료 스토리 모드</span><button type="button" class="subtle" onclick="openAi()">AI 답변 모드 열기</button></div>':''}<form class="composer" onsubmit="event.preventDefault();sendLine(this)"><input id="line" name="line" aria-label="내 대사나 행동" maxlength="250" autocomplete="off" enterkeyhint="send" placeholder="대사나 행동을 입력하세요"><button class="round" aria-label="보내기">${svg('send')}</button></form></section></div>`
  const area=app.querySelector('.messages')
  if(session.turns.length){
   const last=area.querySelector('.rescue-turn:last-child')

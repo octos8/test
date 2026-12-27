@@ -166,6 +166,14 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
 .still-clues{background-image:url(assets/keepsakes.webp?v=paint1)}
 .pic .art{position:absolute;inset:0;transition:transform .35s}
 .avatar{width:42px;height:42px;border-radius:50%;flex:none}
+.face.reserve-face,.still-reinforcements{background-image:url(assets/reinforcements.webp?v=party1)}
+.summon-roster{display:grid;gap:11px;margin:15px 0 20px;max-height:54dvh;overflow:auto;overscroll-behavior:contain}
+.summon-roster article{display:flex;align-items:center;gap:12px;padding:9px 10px;border:1px solid var(--edge);border-radius:12px}
+.summon-roster small{font-size:12px;line-height:1.4;margin-top:2px}
+.roster-trigger{font-size:12px;color:#bfb4e0;white-space:nowrap}
+.npc-speaker{color:#bcbbca;padding-top:3px}
+.mode-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 8px;font-size:12px;color:var(--muted)}
+.mode-strip .subtle{color:#d2bfff}
 .face{width:36px;height:36px;border-radius:50%;flex:none;box-shadow:0 0 0 1px #ffffff22}
 .hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;background:#e9d7fc;color:#382843}
 .hero:before,.together:before{content:"";position:absolute;top:0;right:0;background-repeat:no-repeat;background-size:100% auto;background-position:100% 0}
@@ -350,14 +358,15 @@ button:disabled{opacity:.45;cursor:default}
 <script src="classics.js?v=books1"></script>
 <script src="fantasy.js?v=gate1"></script>
 <script src="season.js?v=novel1"></script>
-<script src="scenes.js?v=long1"></script>
+<script src="scenes.js?v=party1"></script>
 <script src="episodes.js?v=novel1"></script>
 <script src="dialogues.js?v=novel1"></script>
 <script src="talk.js?v=turn1"></script>
 <script src="voices.js?v=turn1"></script>
 <script src="chat.js?v=turn1"></script>
-<script src="rescue.js?v=turn1"></script>
-<script src="ai.js?v=dialogue2"></script>
-<script src="app.js?v=credits1"></script>
+<script src="roster.js?v=party1"></script>
+<script src="rescue.js?v=party1"></script>
+<script src="ai.js?v=party1"></script>
+<script src="app.js?v=party1"></script>
 </body>
 </html>

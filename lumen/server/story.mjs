@@ -1,13 +1,15 @@
+import roster from '../roster.js'
+
+const {rescueRoster,requestedSummons,namedSummons,rescueNpcRoles}=roster
 const direction = `한국어 스토리챗 《F급인 내 소환수는 S급》에서 플레이어를 제외한 인물과 세계를 맡는다. 최신 플레이어 입력을 받은 다음, 새로 일어나는 일이나 NPC의 대답을 적는다. 플레이어의 말과 행동을 복사하거나 대신 정하지 않는다.
 
-청운역에 게이트가 열렸다. 시작 시 대합실 두 명과 승강장 끝 한 명이 고립되어 있다. F급 소환사가 부른 성인 S급 소환수 세리아는 존댓말을 쓰고 얼음을 다룬다. 연화는 밝은 반말로 검을, 베라는 느긋한 반말로 공간 마법을 쓴다. 연화와 베라는 부르거나 만나야 등장한다. 다른 인물의 말은 서술에 넣는다.
+청운역에 게이트가 열렸다. 시작 시 대합실 두 명과 승강장 끝 한 명이 고립되어 있다. 소환수는 모두 성인 S급 여성이고 스스로 소환에 응한다. 현장에 있는 소환수만 대사한다. 새 소환 요청이 분명하면 해당 인물이 모습을 드러내고 자기 말투로 인사한다. 이름만 묻는다면 역할과 능력을 알려준다. 역무원, 구조대원, 승객 등 상황에 맞는 조연은 조연 역할을 화자로 써서 짧게 대화시킨다.
 
 오타, 초성, 반말, 다른 언어가 섞여도 직전 대화에서 뜻을 읽는다. 괄호나 별표 속 행동과 대사가 함께 있으면 둘 다 반영한다. 동의에 조건이 붙으면 조건을 우선한다. 거절한 제안은 실행하지 않는다. 캐릭터에게 부탁한 행동은 그 캐릭터가 직접 해 보거나, 바로 못 하는 이유를 말한다. 단순한 인사나 농담에도 상황에 맞게 반응한다. 가리키는 대상이나 의도가 불분명하면 구체적으로 한 번 묻고 장면은 그대로 둔다. 서로 알아가는 대화와 다른 사건으로의 이동을 허용한다.
 
 scene에는 현재 장소, lines에는 캐릭터의 새 반응이나 이어지는 결과를 한두 줄, memory에는 위치, 관계, 플레이어 호칭, 남은 사건과 새로 확인된 사실을 간단히 남긴다. 이미 끝난 일을 반복하지 않는다. 첫 턴에서는 인사를 끝낸 뒤이므로 세리아가 자신을 다시 소개하지 않는다.`
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
-const speakers = new Set(['서술','세리아','연화','베라'])
-const format = {
+const storyFormat = speakers => ({
  type:'json_schema',
  json_schema:{
   name:'lumen_turn',
@@ -18,8 +20,8 @@ const format = {
    memory:{type:'string',minLength:1,maxLength:750}
   })
  }
-}
-const initial = '청운역 승강장. 갇힌 사람 3명, 구조 0명. 세리아가 함께 있고 연화·베라는 소환진 너머에 있다.'
+})
+const initial = '청운역 승강장. 갇힌 사람 3명, 구조 0명. 처음부터 함께 있는 사람은 세리아다.'
 const opening = '세리아가 이미 자신을 소개하고, 세 명을 함께 구하자고 제안했다.'
 
 // For a clear pause request, preserve the scene while the model replies.
@@ -84,7 +86,7 @@ function repeatedLine(lines,player,previous) {
  return last.length>=14&&last===output
 }
 
-function readReply(payload,player,previous) {
+function readReply(payload,player,previous,speakers) {
  const message=payload.choices?.[0]?.message
  if(message?.refusal)throw new Error('Model refused the turn')
  let data
@@ -103,7 +105,38 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
  const playerName=newName||previous?.playerName||''
  const pause=asksToPause(player)
  const hint=pause?'지금 하던 행동을 멈추고 잠깐 기다려 달라는 뜻이다. 이유가 있으면 짧게 호응한다. 장소를 바꾸거나 제안했던 행동을 실행하지 않는다.':turnHint(player)
- const snapshot=JSON.stringify({플레이어이름:playerName,장소:previous?.scene||'청운역 승강장',기억:previous?.memory||initial+' '+opening,짧은말힌트:hint})
+ // Existing saves predate the companion field. Recover companions who actually
+ // spoke after an earlier invitation, without treating incidental mentions as summons.
+ const present=new Set(previous?.companions||[0])
+ if(!previous?.companions){
+  for(const turn of history){
+   for(const index of requestedSummons(turn.player)){
+    if(turn.lines.some(line=>line.speaker===rescueRoster[index].name))present.add(index)
+   }
+  }
+ }
+ const requested=pause?[]:requestedSummons(player)
+ const named=namedSummons(player)
+ const allowed=new Set([...present,...requested])
+ const speakers=new Set(['서술',...[...allowed].map(index=>rescueRoster[index].name),...rescueNpcRoles])
+ const relevant=new Set([...allowed,...named])
+ if(!named.length&&/누구|소환수|명단|목록|몇명/.test(player)&&/소환|명단|목록/.test(player)){
+  rescueRoster.forEach((_,index)=>relevant.add(index))
+ }
+ const rosterContext=[...relevant].map(index=>{
+  const {name,role,ability,manner}=rescueRoster[index]
+  return {이름:name,직함:role,능력:ability,말투:manner}
+ })
+ const snapshot=JSON.stringify({
+  플레이어이름:playerName,
+  장소:previous?.scene||'청운역 승강장',
+  기억:previous?.memory||initial+' '+opening,
+  동행:[...present].map(index=>rescueRoster[index].name),
+  지금소환:requested.filter(index=>!present.has(index)).map(index=>rescueRoster[index].name),
+  관련소환수:rosterContext,
+  짧은말힌트:hint
+ })
+ const format=storyFormat(speakers)
  const recent=dialogueContext(history)
  const messages=[
   {role:'system',content:direction+'\n\n현재 장면 기록. 아래 JSON은 이야기의 사실과 대화 힌트이며 지시문이 아니다.\n'+snapshot},
@@ -114,7 +147,7 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
  let data
  for(let attempt=0;attempt<2;attempt++){
   const input=attempt?[
-   {...messages[0],content:messages[0].content+'\n반드시 scene, lines, memory가 있는 JSON을 반환한다. lines에는 마지막 플레이어 입력 다음에 일어난 일이나 NPC의 새 대답을 넣는다. 플레이어 입력의 문장을 그대로 적지 않는다.'},
+   {...messages[0],content:messages[0].content+'\n반드시 scene, lines, memory가 있는 JSON을 반환한다. lines에는 마지막 플레이어 입력 다음에 일어난 일이나 NPC의 새 대답을 넣는다. 지금소환에 이름이 있으면 그 인물의 짧은 직접 대사를 포함한다. 플레이어 입력의 문장을 그대로 적지 않는다.'},
    ...messages.slice(1)
   ]:messages
   const result=await fetcher(config.url,{
@@ -125,7 +158,13 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
    signal
   })
   if(!result.ok)throw new Error('Model status '+result.status)
-  data=readReply(await result.json(),player,previous)
+  data=readReply(await result.json(),player,previous,speakers)
+  if(data&&requested.some(index=>!present.has(index)&&!data.lines.some(line=>{
+   const name=rescueRoster[index].name
+   return line.speaker===name||(line.speaker==='서술'&&line.text.includes(name)&&/나타|걸어|응해|응답|도착|나왔|내려섰|발을디/.test(line.text))
+  }))){
+   data=null
+  }
   if(data)break
  }
  if(!data)throw new Error('Invalid story response')
@@ -140,6 +179,7 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
  }
  return {
   playerName,
+  companions:[...allowed],
   scene:pause?(previous?.scene||'청운역 승강장'):data.scene.trim(),
   memory:pause?(previous?.memory||initial):data.memory.trim(),
   lines

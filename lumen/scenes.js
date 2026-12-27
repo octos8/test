@@ -1,5 +1,6 @@
 // Scenes are derived from saved choices so replay and resume show the same frames.
 const sceneSheets = {
+ reinforcements:{cols:2,rows:2,labels:['치유의 성녀 리엘','폭풍 궁수 카린','그림자 추적자 유라','강철 수호자 노엘']},
  objects:{cols:4,rows:3,labels:['고래 회중시계','사진관의 암실','유리병 속 꽃잎','유리문의 지문','별표가 그려진 테이프','별빛 물뿌리개','검은 깃털','역무실 열쇠','배달 가방의 게이트','비상 방송 마이크','만두 한 그릇','황금 가면']},
  places:{cols:4,rows:3,labels:['고래가 떠오른 종착역','벚꽃 아래 사진관','장미 정원','네온빛 거리','옥상의 방송국','보름달 아래 정원','다시 열린 산문','폐역의 막차','불 켜진 김밥집','시계탑의 저녁','단풍 아래 객잔','북부의 겨울 궁전']},
  fantasy: {cols:4,rows:4,labels:[
