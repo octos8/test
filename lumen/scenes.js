@@ -1,14 +1,14 @@
 // Scenes are derived from saved choices so replay and resume show the same frames.
 const sceneSheets = {
- cast: {cols:3, rows:2, ratio:0.75, labels:[
+ cast: {cols:3, rows:3, offset:3, labels:[
   '소환진에서 나타난 세리아','장난스레 윙크하는 연화','미소 짓는 베라',
   '빗자루를 쥐고 얼굴을 붉힌 세리아','검을 뽑아 든 연화','공간의 문을 연 베라'
  ]},
- quest: {cols:2, rows:4, ratio:1.5, labels:[
+ quest: {cols:4, rows:4, labels:[
   '세리아가 선로를 얼린 순간','연화가 거미의 발을 막는 순간','베라의 거울에 비친 거미','마력 한 점에 이끌린 거미',
   '아이스크림을 나눠 주는 세리아','떡볶이를 먹는 연화','옥상 정원으로 초대하는 베라','길드 사무실에 모인 세 사람'
  ]},
- clues: {cols:4, rows:4, ratio:4/3, labels:[
+ clues: {cols:4, rows:4, labels:[
   '기차 유리창의 고래 그림','승강장에 떨어진 호루라기와 승차권','벚꽃 아래 두 사람의 사진','사진관의 즉석카메라',
   '검은 장미와 계약서','황제의 인장','겹치는 두 얼굴의 홀로그램','기억을 담은 칩',
   '해 질 무렵의 라디오 부스','책상 위에 놓인 편지','호수에 비친 달','손끝에 내려앉은 나비',
@@ -33,17 +33,21 @@ function chatScene(story,turn,choice,speaker){
  return null
 }
 
+// Crop just inside each colored-pencil panel, including on fractional-pixel screens.
+function tileStyle(index,cols,rows){
+ const pos=(n,total)=>100*(n*1.026+0.013)/(total*1.026-1)
+ const x=pos(index%cols,cols),y=pos(Math.floor(index/cols),rows)
+ return `background-size:${cols*102.6}% ${rows*102.6}%;background-position:${x}% ${y}%`
+}
+
 function sceneMarkup(frame,zoom=false){
  if(!frame)return ''
  const [sheet,index]=frame
- const {cols,rows,ratio,labels}=sceneSheets[sheet]
+ const {cols,rows,offset=0,labels}=sceneSheets[sheet]
  const label=labels[index]
- // Inset tile edges slightly to avoid bleeding between neighboring frames.
- const pos=(n,total)=>100*(n*1.026+0.013)/(total*1.026-1)
- const x=pos(index%cols,cols),y=pos(Math.floor(index/cols),rows)
- const tile=`<span role="img" aria-label="${label}" class="still still-${sheet}" style="--ratio:${ratio};background-size:${cols*102.6}% ${rows*102.6}%;background-position:${x}% ${y}%"></span>`
+ const tile=`<span role="img" aria-label="${label}" class="still still-${sheet}" style="${tileStyle(index+offset,cols,rows)}"></span>`
  if(zoom)return tile
- return `<button class="illustration ${sheet==='cast'?'vertical':''}" aria-label="${label} 크게 보기" data-sheet="${sheet}" data-index="${index}" onclick="openFrame(this)">${tile}<span class="expand">${svg('expand')}</span></button>`
+ return `<button class="illustration" aria-label="${label} 크게 보기" data-sheet="${sheet}" data-index="${index}" onclick="openFrame(this)">${tile}<span class="expand">${svg('expand')}</span></button>`
 }
 
 function openFrame(source){

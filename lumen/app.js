@@ -22,7 +22,7 @@ function save(){try{localStorage.setItem('lumen.demo.v1',JSON.stringify(state))}
 function notify(msg){toast.textContent=msg;clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',1800)}
 let page=0,filter="전체",query="",current=0,scrollYBefore=0
 const tabs=["홈","탐색","내 서재"]
-const art=(i,cl='')=>`<span aria-hidden="true" class="art ${cl} ${i===featured?'heroines':i?'':'train'}" style="--x:${[0,.48,50,99.52][(i-1)%3+1]}%;--y:${i>3?99.5:50.5}%;--face:${i>3?'calc(74% - .53 * var(--bh))':'calc(41% - .21 * var(--bh))'}"></span>`
+const art=(i,cl='')=>`<span aria-hidden="true" class="art cover ${cl}" style="${tileStyle(8+i,4,4)}"></span>`
 function bookmark(i,cl='round'){
  const on=state.saved.includes(i)
  return `<button class="${cl} ${on?'saved':''}" aria-label="${stories[i].title} 찜${on?' 해제':'하기'}" aria-pressed="${on}" onclick="toggle(${i},this)">${svg('book')}</button>`
@@ -63,7 +63,7 @@ function catalog(){
  let list=home?[0,1,2,3,4,5,6]:lib?(filter==='내 대화'?logs:filter==='찜한 작품'?state.saved:[...new Set([...logs,...state.saved])]):[featured,...stories.map((_,i)=>i).filter(i=>i!==featured)].filter(i=>{
   const s=stories[i];return (filter==='전체'||s.tags.includes(filter))&&[s.title,s.actor,s.hook,...(s.cast||[]).map(c=>c.role),...s.tags].join(' ').toLowerCase().includes(query)
  })
- document.querySelector('#catalog').innerHTML=`${home?`<section class="hero"><div><div class="eyebrow">${svg('spark')}신작 공개 · 헌터물</div>
+ document.querySelector('#catalog').innerHTML=`${home?`<section class="hero"><div class="hero-copy"><div class="eyebrow">${svg('spark')}신작 공개 · 헌터물</div>
  <h1>F급인 내 소환수는 <em>S급</em></h1><p>슬라임을 불렀는데 여왕님이 나왔다.<br>내 소환진에선 왜 S급 미녀만 나오는 거지?</p>
  <div class="actions"><button class="primary" onclick="details(${featured})">${svg('chat')}${startLabel(featured)}</button>${bookmark(featured)}</div></div></section>`:''}
  <div class="bar"><h2>${home?svg('spark')+'추천 스토리':lib?'내 서재':query?'검색 결과 '+list.length+'개':'스토리 탐색'}</h2>
@@ -74,7 +74,7 @@ function catalog(){
 }
 function details(i){
  const s=stories[i]
- modal.innerHTML=`<div class="banner">${art(i)}<button aria-label="닫기" class="round close" onclick="modal.close()">${svg('x')}</button></div>
+ modal.innerHTML=`<div class="banner ${s.cast?'together':''}">${art(i)}<button aria-label="닫기" class="round close" onclick="modal.close()">${svg('x')}</button></div>
  <div class="sheet">${s.tags.map(t=>`<span class="tag">#${t}</span>`).join('')}<h2>${s.title}</h2><p>${s.hook}</p>
  <div class="details"><div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>체험 분량</span>선택 ${s.steps.length}회 · 결말 ${s.ends.length}개</div></div>
  <div class="actions"><button class="primary" onclick="start(${i})">${svg('chat')}${startLabel(i)}</button>${bookmark(i)}</div></div>`
@@ -108,7 +108,7 @@ function choicesAt(s,t){
  const [a,b,patternA,patternB]=s.steps[t]
  return [[a,patternA],[b,patternB]]
 }
-function portrait(c){return `<i class="art heroines face ${c.portrait}" aria-hidden="true"></i>`}
+function portrait(c){return `<i class="art face" aria-hidden="true" style="${tileStyle(3+summoner.cast.indexOf(c),3,3)}"></i>`}
 function respond(choice,raw=''){
  const log=state.chats[current],s=stories[current],t=log.turn,step=s.steps[t]
  if(!step)return
