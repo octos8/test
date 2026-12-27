@@ -152,7 +152,7 @@ try{
   const data=JSON.parse(options.body)
   const speakers=data.response_format.json_schema.schema.properties.lines.items.properties.speaker.enum
   assert(speakers.includes('리엘'))
-  assert(speakers.includes('역무원'))
+  assert(speakers.includes('서술'))
   assert(!speakers.includes('카린'))
   return castResponse('리엘','부상자를 데려와 주세요.')
  })
@@ -160,6 +160,7 @@ try{
  const npc=await writeTurn({url:'https://example.invalid',model:'test'},[{player:'리엘을 소환해 줘',...summoned}],'역무원님, 들려요?',async (_,options)=>{
   const data=JSON.parse(options.body)
   assert.match(data.messages[0].content,/"동행":\["세리아","리엘"\]/)
+  assert(data.response_format.json_schema.schema.properties.lines.items.properties.speaker.enum.includes('역무원'))
   return castResponse('역무원','예, 무전 잘 들립니다.')
  })
  assert.equal(npc.lines[0].speaker,'역무원')

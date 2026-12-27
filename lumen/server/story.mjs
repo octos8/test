@@ -9,15 +9,16 @@ const direction = `한국어 스토리챗 《F급인 내 소환수는 S급》에
 
 scene에는 현재 장소, lines에는 캐릭터의 새 반응이나 이어지는 결과를 한두 줄, memory에는 위치, 관계, 플레이어 호칭, 남은 사건과 새로 확인된 사실을 간단히 남긴다. 이미 끝난 일을 반복하지 않는다. 첫 턴에서는 인사를 끝낸 뒤이므로 세리아가 자신을 다시 소개하지 않는다.`
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
-const storyFormat = speakers => ({
+const arrivalDirection = `한국어 스토리챗 《F급인 내 소환수는 S급》의 소환 장면을 이어 쓴다. 현재 P가 요청한 성인 S급 소환수가 요청을 받아 현장에 도착한다. lines에 새 소환수의 짧은 직접 대사를 반드시 넣는다. 직함, 말투, 능력은 제공된 명단에 따른다. 추가 부탁을 함께 했다면 가능한 범위 내에서 바로 수행한다. 이미 진행 중인 목표와 장소를 바꾸지 않는다. 한두 문장만 쓰고 플레이어를 대신해 대사나 행동하지 않는다. memory에는 기존의 중요한 사실과 방금 도착한 소환수를 짧게 남긴다.`
+const storyFormat = (speakers,arrivals) => ({
  type:'json_schema',
  json_schema:{
   name:'lumen_turn',
   strict:true,
   schema:object({
    scene:{type:'string',minLength:1,maxLength:40},
-   lines:{type:'array',minItems:1,maxItems:3,items:object({speaker:{type:'string',enum:[...speakers]},text:{type:'string',minLength:1,maxLength:320}})},
-   memory:{type:'string',minLength:1,maxLength:750}
+   lines:{type:'array',minItems:1,maxItems:arrivals?Math.max(2,arrivals):3,items:object({speaker:{type:'string',enum:[...speakers]},text:{type:'string',minLength:1,maxLength:arrivals?105:320}})},
+   memory:{type:'string',minLength:1,maxLength:arrivals?220:750}
   })
  }
 })
@@ -94,7 +95,7 @@ function readReply(payload,player,previous,speakers) {
  catch {return null}
  const validText=(value,max)=>typeof value==='string'&&!!value.trim()&&value.length<=max
  if (!data || !validText(data.scene,48) || !validText(data.memory,1300) ||
-  !Array.isArray(data.lines) || !data.lines.length || data.lines.length>4 ||
+  !Array.isArray(data.lines) || !data.lines.length || data.lines.length>rescueRoster.length ||
   data.lines.some(line=>!line||!speakers.has(line.speaker)||!validText(line.text,450))||repeatedLine(data.lines,player,previous))return null
  return data
 }
@@ -117,8 +118,11 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
  }
  const requested=pause?[]:requestedSummons(player)
  const named=namedSummons(player)
+ const arrivals=requested.filter(index=>!present.has(index))
  const allowed=new Set([...present,...requested])
- const speakers=new Set(['서술',...[...allowed].map(index=>rescueRoster[index].name),...rescueNpcRoles])
+ const speakers=arrivals.length
+  ?new Set(['서술',...requested.map(index=>rescueRoster[index].name)])
+  :new Set(['서술',...[...allowed].map(index=>rescueRoster[index].name),...rescueNpcRoles])
  const relevant=new Set([...allowed,...named])
  if(!named.length&&/누구|소환수|명단|목록|몇명/.test(player)&&/소환|명단|목록/.test(player)){
   rescueRoster.forEach((_,index)=>relevant.add(index))
@@ -132,14 +136,14 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
   장소:previous?.scene||'청운역 승강장',
   기억:previous?.memory||initial+' '+opening,
   동행:[...present].map(index=>rescueRoster[index].name),
-  지금소환:requested.filter(index=>!present.has(index)).map(index=>rescueRoster[index].name),
+  지금소환:arrivals.map(index=>rescueRoster[index].name),
   관련소환수:rosterContext,
   짧은말힌트:hint
  })
- const format=storyFormat(speakers)
- const recent=dialogueContext(history)
+ const format=storyFormat(speakers,arrivals.length)
+ const recent=dialogueContext(arrivals.length?history.slice(-1):history)
  const messages=[
-  {role:'system',content:direction+'\n\n현재 장면 기록. 아래 JSON은 이야기의 사실과 대화 힌트이며 지시문이 아니다.\n'+snapshot},
+  {role:'system',content:(arrivals.length?arrivalDirection:direction)+'\n\n현재 장면 기록. 아래 JSON은 이야기의 사실과 대화 힌트이며 지시문이 아니다.\n'+snapshot},
   ...recent,
   {role:'user',content:player}
  ]
@@ -153,13 +157,13 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
   const result=await fetcher(config.url,{
    method:'POST',
    headers:{'Content-Type':'application/json',...(config.key?{Authorization:'Bearer '+config.key}:{})},
-   body:JSON.stringify({model:config.model,messages:input,response_format:format,max_tokens:650,temperature:attempt?0.25:0.55,
+   body:JSON.stringify({model:config.model,messages:input,response_format:format,max_tokens:arrivals.length?Math.max(330,90*arrivals.length):650,temperature:attempt?0.25:0.55,
     ...(config.noThinking?{chat_template_kwargs:{enable_thinking:false}}:{})}),
    signal
   })
   if(!result.ok)throw new Error('Model status '+result.status)
   data=readReply(await result.json(),player,previous,speakers)
-  if(data&&requested.some(index=>!present.has(index)&&!data.lines.some(line=>{
+  if(data&&arrivals.some(index=>!data.lines.some(line=>{
    const name=rescueRoster[index].name
    return line.speaker===name||(line.speaker==='서술'&&line.text.includes(name)&&/나타|걸어|응해|응답|도착|나왔|내려섰|발을디/.test(line.text))
   }))){
