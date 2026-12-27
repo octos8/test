@@ -73,7 +73,15 @@ try{
   assert.match(data.messages[1].content,/이전장면의상태/)
   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({scene:'지상',memory:'기억',lines:[{speaker:'서술',text:'바람이 분다.'}]})}}]}))
  }
- assert.equal((await writeTurn({url:'https://example.invalid',model:'test'},[],'나간다',provider)).scene,'지상')
+ const named=await writeTurn({url:'https://example.invalid',model:'test'},[],'제 이름은 하늘이에요.',provider)
+ assert.equal(named.scene,'지상')
+ assert.equal(named.playerName,'하늘')
+ const retained=await writeTurn({url:'https://example.invalid',model:'test'},[{player:'제 이름은 하늘이에요.',...named}],'출구를 둘러본다.',async (url,options)=>{
+  const prompt=JSON.parse(JSON.parse(options.body).messages[1].content)
+  assert.equal(prompt.플레이어이름,'하늘')
+  return provider(url,options)
+ })
+ assert.equal(retained.playerName,'하늘')
  await assert.rejects(writeTurn({url:'https://example.invalid',model:'test'},[],'시험',async()=>new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}))))
  console.log('AI response contract, credit accounting, duplicate requests, error recovery, session isolation and refill passed')
 }finally{
