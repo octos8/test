@@ -143,7 +143,7 @@ main{padding-top:16px}
 .illustration:hover .expand{background:#151520db}
 .ending .illustration{margin:16px auto;border-radius:16px}
 .messages:has(.speaker)>.narrative:first-child{font-size:14px;line-height:1.72;margin:0 auto 12px;white-space:pre-line}
-.messages:has(.speaker)>.event{line-height:1.65}
+.messages:has(.speaker) .event{line-height:1.65}
 .messages:has(.speaker) .bubble{margin-bottom:12px}
 dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;background:none}
 .viewer .still{width:min(92vw,600px,calc(94dvh - 118px));border-radius:16px}
@@ -299,6 +299,20 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
 .album summary{cursor:pointer}
 .album small,.album details{padding:10px 0 0}
 .album p{font-size:14px;line-height:1.7;color:#dad6e4;margin:8px 0}
+.promptbar{display:flex;align-items:center;justify-content:space-between;gap:4px;color:#bab5ca;font-size:13px;min-height:28px}
+.promptbar button{font-size:13px;color:#cfafff;gap:2px;min-height:30px}
+.promptbar svg{width:16px}
+.options.topics{display:grid;grid-template-columns:1fr 1fr;margin-top:6px}
+.options.topics button{border-color:#92bfff44;background:#1b2534;color:#c2e0ff}
+.options.topics button:hover{background:#293950}
+.options.topics button:only-child{grid-column:1/-1}
+.novel .options.topics button:nth-child(3){grid-column:auto}
+#hint:not(:empty){margin:3px 0;color:#ffe5bf}
+.after{text-align:center;border-top:1px solid var(--edge);padding:24px 0 0;margin-top:20px}
+.after h2{display:block;margin:7px auto;font-size:20px}
+.after small,.signoff{color:var(--purple)}
+.signoff{padding:15px 0;text-align:center;font-size:14px}
+@media(max-width:480px){.promptbar,.promptbar button{font-size:12px}.options.topics{margin-bottom:9px}}
 </style>
 <body>
 <div id="app"></div>
@@ -307,9 +321,11 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
 <script src="summoner.js"></script>
 <script src="classics.js?v=books1"></script>
 <script src="fantasy.js?v=gate1"></script>
-<script src="season.js?v=long1"></script>
+<script src="season.js?v=novel1"></script>
 <script src="scenes.js?v=long1"></script>
-<script src="episodes.js?v=long1"></script>
-<script src="app.js?v=long1"></script>
+<script src="episodes.js?v=novel1"></script>
+<script src="dialogues.js?v=novel1"></script>
+<script src="talk.js?v=novel1"></script>
+<script src="app.js?v=novel1"></script>
 </body>
 </html>

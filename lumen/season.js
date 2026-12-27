@@ -328,10 +328,11 @@ function seasonState(id,log,turn=log.turn){
 }
 function lengthOf(i){return stories[i].steps.length+(seasons[i]?12:0)}
 function progressLabel(i,log){
+ if(log.extraOpen)return '외전 · 못다 한 이야기'
  if(log.turn===lengthOf(i)){
   const title=seasons[i]?seasons[i].chapters[2].endings[log.history.at(-1).choice][1]:stories[i].ends[log.end]
   return '완결 · '+title
  }
  if(log.turn===stories[i].steps.length&&!log.continued)return '1화 완료 · 2화 시작 가능'
- return episodeAt(i,log)+'화 · '+log.turn+'/'+lengthOf(i)
+ return episodeAt(i,log)+'화 · '+(log.turn+Object.values(log.talks||{}).reduce((n,a)=>n+a.length,0))+'번 대화'
 }
