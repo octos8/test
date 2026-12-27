@@ -255,6 +255,50 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
  .bar:has(+.books) h2{font-size:17px;gap:5px}
  .bar:has(+.books) .subtle{font-size:12px}
 }
+.still-objects{background-image:url(assets/objects.webp)}
+.still-places{background-image:url(assets/places.webp)}
+.chapter{text-align:center;padding:20px 0 0;border-top:1px solid var(--edge);margin-top:20px}
+.chapter small{font-weight:700;color:var(--purple)}
+.chapter h2{display:block;margin:6px auto 15px;font-size:21px}
+.chapter .illustration{width:min(75%,295px,28dvh);margin:auto;border-radius:18px}
+.chapter .narrative{margin:13px auto 20px;font-size:14px;line-height:1.75}
+.chapters{display:grid;gap:5px;background:#22212b;border-radius:15px;margin:14px 0 0;padding:13px 16px;list-style:none;font-size:13px}
+.chapters span{color:var(--purple);margin-right:9px}
+.chapters .here{color:#e6cdff;font-weight:700}
+.sheet:has(.chapters) .actions{position:sticky;bottom:0;background:#19191f;padding:10px 0;margin:10px 0 0}
+.sheet:has(.chapters){padding-bottom:10px}
+.sheet:has(.chapters) .primary{padding:0 5px}
+.episodes .head small{font-size:12px}
+.episodes .chatfoot .row{justify-content:center;gap:8px}
+.episodes .chatfoot .row button{padding:0 12px;font-size:14px}
+.episodes .chatfoot .row .primary{flex:1;max-width:235px}
+.episodes .chatfoot .row .primary:only-child{max-width:none}
+.episodes .secret-tip summary{cursor:pointer}
+.episodes .secret-tip p{margin-top:10px}
+.episodes .options button.gold{background:#3f3023;color:#ffdd9c;border-color:#ffc95f66;grid-column:span 2}
+.gold svg{fill:currentColor;stroke:none;width:15px}
+@media(max-width:550px){
+ .episodes .options{display:grid;grid-template-columns:1fr 1fr}
+ .episodes .options button{padding:9px 6px}
+ .episodes .chatfoot .row button{font-size:13px;padding:0 7px}
+ .episodes .head .round{width:32px;height:32px}
+ .episodes .head .identity{gap:6px}
+ .episodes .head .identity .avatar{width:32px;height:32px}
+}
+@media(max-width:365px){.episodes .head .identity .avatar{display:none}}
+.contents{font-size:12px;gap:2px;font-weight:500;color:#c9affb;text-align:left;line-height:1.35;padding-top:3px}
+.contents svg{width:14px;height:14px;transform:rotate(90deg)}
+.toc{padding-top:20px}
+.toc h2{margin-bottom:17px}
+.toc .primary{width:100%;margin-top:20px}
+.jump{border-top:1px solid var(--edge);width:100%;justify-content:flex-start;padding:13px 2px}
+.jump span{color:var(--purple);font-size:13px;margin-right:6px}
+.jump svg{margin-left:auto;width:17px}
+.jump:disabled{opacity:.48;cursor:default}
+.album{margin:14px auto 0;max-width:450px;color:#d6c2fd;background:#211d2d;border-radius:14px;padding:12px 16px;font-size:14px;text-align:left}
+.album summary{cursor:pointer}
+.album small,.album details{padding:10px 0 0}
+.album p{font-size:14px;line-height:1.7;color:#dad6e4;margin:8px 0}
 </style>
 <body>
 <div id="app"></div>
@@ -263,7 +307,9 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
 <script src="summoner.js"></script>
 <script src="classics.js?v=books1"></script>
 <script src="fantasy.js?v=gate1"></script>
-<script src="scenes.js?v=gate1"></script>
-<script src="app.js?v=gate1"></script>
+<script src="season.js?v=long1"></script>
+<script src="scenes.js?v=long1"></script>
+<script src="episodes.js?v=long1"></script>
+<script src="app.js?v=long1"></script>
 </body>
 </html>

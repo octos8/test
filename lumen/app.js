@@ -69,22 +69,28 @@ function searchFor(v){
 }
 function card(i){
  const s=stories[i],log=state.chats[i]
- const subtitle=page===2&&log?(log.turn===s.steps.length?'결말 · '+s.ends[log.end]:'진행 중 · '+log.turn+'/'+s.steps.length):s.tags.slice(s.webnovel?1:0,s.webnovel?3:2).map(tag=>'#'+tag).join('　')
+ const subtitle=page===2&&log?progressLabel(i,log):s.tags.slice(s.webnovel?1:0,s.webnovel?3:2).map(tag=>'#'+tag).join('　')
  return `<article><button class="work" onclick="details(${i})"><span class="pic">${art(i)}</span>
  ${s.webnovel?`<span class="source">${s.tags[0]} · ${s.actor}</span>`:s.original?`<span class="source">${s.original}</span>`:''}<strong>${s.title}</strong>
  ${page===3?`<span class="synopsis">${s.hook}</span>`:`<span class="tags">${subtitle}</span>`}</button>${bookmark(i,'overlay')}</article>`
 }
 function shelf(){
  const heading=page===3
-  ? `<div class="shelf-title"><h2>${svg('pages')}한국 판타지 웹소설</h2><p>다섯 번의 선택으로 결말이 갈려요. 숨은 선택지가 열리면 금빛으로 표시돼요.</p></div>`
+  ? `<div class="shelf-title"><h2>${svg('pages')}한국 판타지 웹소설</h2><p>전 작품 4화 완결 · 선택에 따라 달라지는 세 가지 최종 결말</p></div>`
   : `<div class="bar"><h2>${svg('pages')}한국 판타지 웹소설</h2><button class="subtle" onclick="go(3)">모아 보기${svg('right')}</button></div>`
  return heading+`<section class="books" aria-label="한국 판타지 웹소설">${bookIds.map(card).join('')}</section>`
 }
-const startLabel=i=>state.chats[i]?(state.chats[i].turn===stories[i].steps.length?'결말 다시 보기':'이어서 대화하기'):'스토리 시작'
+const startLabel=i=>{
+ const log=state.chats[i]
+ if(!log)return '스토리 시작'
+ if(log.turn===lengthOf(i))return '결말 다시 보기'
+ if(log.turn===stories[i].steps.length&&!log.continued)return '1화 결말부터 이어보기'
+ return episodeAt(i,log)+'화 이어보기'
+}
 function catalog(){
  const home=page===0,lib=page===2
  const filters=lib?['전체','내 대화','찜한 작품']:['전체','웹소설','헌터물','회귀물','로판','로맨스','판타지','미스터리','SF','무협']
- const footer=`<footer class="foot">Lumen　·　스토리챗 체험판　·　${persist?'진행 기록은 이 브라우저에만 저장돼요.':'저장이 차단되어 탭을 닫으면 기록이 사라져요.'}</footer>`
+ const footer=`<footer class="foot">Lumen　·　스토리챗　·　${persist?'진행 기록은 이 브라우저에만 저장돼요.':'저장이 차단되어 탭을 닫으면 기록이 사라져요.'}</footer>`
  if(page===3){
   document.querySelector('#catalog').innerHTML=shelf()+footer
   return
@@ -93,7 +99,7 @@ function catalog(){
  let list=home?[0,1,2,3,4,5,6]:lib?(filter==='내 대화'?logs:filter==='찜한 작품'?state.saved:[...new Set([...logs,...state.saved])]):[featured,...stories.map((_,i)=>i).filter(i=>i!==featured&&!stories[i].original)].filter(i=>{
   const s=stories[i];return (filter==='전체'||s.tags.includes(filter))&&[s.title,s.actor,s.hook,s.original,s.author,s.role,...(s.cast||[]).map(c=>c.role),...s.tags].join(' ').toLowerCase().includes(query)
  })
- document.querySelector('#catalog').innerHTML=`${home?`<section class="hero"><div class="hero-copy"><div class="eyebrow">${svg('spark')}신작 공개 · 헌터물</div>
+ document.querySelector('#catalog').innerHTML=`${home?`<section class="hero"><div class="hero-copy"><div class="eyebrow">${svg('spark')}헌터물 · 전 4화 완결</div>
  <h1>F급인 내 소환수는 <em>S급</em></h1><p>슬라임을 불렀는데 여왕님이 나왔다.<br>내 소환진에선 왜 S급 미녀만 나오는 거지?</p>
  <div class="actions"><button class="primary" onclick="details(${featured})">${svg('chat')}${startLabel(featured)}</button>${bookmark(featured)}</div></div></section>${shelf()}`:''}
  <div class="bar"><h2>${home?svg('spark')+'추천 스토리':lib?'내 서재':query?'검색 결과 '+list.length+'개':'스토리 탐색'}</h2>
@@ -106,7 +112,7 @@ function details(i){
  const s=stories[i]
  modal.innerHTML=`<div class="banner ${s.cast?'together':''}">${art(i)}<button aria-label="닫기" class="round close" onclick="modal.close()">${svg('x')}</button></div>
  <div class="sheet">${s.tags.map(t=>`<span class="tag">#${t}</span>`).join('')}<h2>${s.title}</h2><p>${s.hook}</p>
- <div class="details">${s.original?`<div class="byline"><span>원작</span>${s.author} 《${s.original}》 (${s.year})</div>`:''}<div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>체험 분량</span>선택 ${s.steps.length}회 · 결말 ${s.ends.length}개${s.unlock?' (숨은 결말 포함)':''}</div></div>
+ <div class="details">${s.original?`<div class="byline"><span>원작</span>${s.author} 《${s.original}》 (${s.year})</div>`:''}<div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>작품 분량</span>${seasons[i]?'전 4화 · ':''}선택 ${lengthOf(i)}회 · ${seasons[i]?'최종 ':''}결말 3개</div></div>${chapterInfo(i)}${album(i)}
  <div class="actions"><button class="primary" onclick="start(${i})">${svg('chat')}${startLabel(i)}</button>${bookmark(i)}</div></div>`
  modal.setAttribute('aria-label',s.title);modal.showModal()
 }
@@ -134,20 +140,24 @@ window.onpopstate=e=>{
 }
 function restart(){
  modal.setAttribute('aria-label','처음부터 다시 시작')
- modal.innerHTML='<div class="sheet" style="padding-top:22px"><h2>처음부터 다시 시작할까요?</h2><p>이 작품의 기존 대화와 결말은 지워져요.</p><div class="actions"><button class="secondary" onclick="modal.close()">취소</button><button class="primary" onclick="modal.close();fresh();renderChat()">다시 시작</button></div></div>'
+ modal.innerHTML='<div class="sheet" style="padding-top:22px"><h2>처음부터 다시 시작할까요?</h2><p>현재 대화는 지워져요. 수집한 최종 결말은 남아요.</p><div class="actions"><button class="secondary" onclick="modal.close()">취소</button><button class="primary" onclick="modal.close();fresh();renderChat()">다시 시작</button></div></div>'
  modal.showModal()
 }
 function rewind(){
  const log=state.chats[current]
- if(!stories[current].unlock||!log.turn)return
+ if(!log.turn)return
  log.history.pop()
  log.turn--
- delete log.end
+ if(log.turn<stories[current].steps.length){
+  delete log.end
+  delete log.continued
+ }
  log.time=Date.now()
  save()
  renderChat()
 }
 function choicesAt(s,t){
+ if(t>=s.steps.length)return seasonChoices(current,state.chats[current])
  if(s.unlock)return bookOptions(s,state.chats[current].history)
  if(s.finale && t===s.steps.length-1)return s.finale
  const [a,b,patternA,patternB]=s.steps[t]
@@ -155,8 +165,8 @@ function choicesAt(s,t){
 }
 function portrait(c){return `<i class="art face" aria-hidden="true" style="${tileStyle(3+summoner.cast.indexOf(c),3,3)}"></i>`}
 function respond(choice,raw=''){
- const log=state.chats[current],s=stories[current],t=log.turn,step=s.steps[t]
- if(!step)return
+ const log=state.chats[current],s=stories[current],t=log.turn
+ if(t>=lengthOf(current))return
  const options=choicesAt(s,t)
  if(choice<0){
   raw=raw.trim();if(!raw)return
@@ -173,6 +183,7 @@ function respond(choice,raw=''){
  if(!options[choice])return
  log.history.push({user:raw||options[choice][0],choice})
  log.turn++
+ if(seasons[current]&&log.turn===lengthOf(current))collectEnding(current,choice)
  if(log.turn===s.steps.length)log.end=s.ending?s.ending(log.history):choice
  log.time=Date.now();save();renderChat()
 }
@@ -182,26 +193,33 @@ function statusLine(s,history){
  return `<div class="hud" aria-live="polite"><span>F급 소환사</span><span>마력 ${mana}/1</span><span>소환 ${summoned}/3</span><span>구조 ${safe?3:0}/3</span></div>`
 }
 function renderChat(){
- const s=stories[current],log=state.chats[current],t=log.turn,done=t===s.steps.length
+ const s=stories[current],log=state.chats[current],t=log.turn
+ const arc=seasons[current],total=lengthOf(current),done=t===total
+ const pause=arc&&t===s.steps.length&&!log.continued
+ const offset=t-s.steps.length
+ const nextChapter=arc&&log.continued&&!done&&offset%4===0
+ const chapterNo=episodeAt(current,log)
+ const counter=arc?chapterNo+'화 · '+[arc.title,...arc.chapters.map(c=>c.name)][chapterNo-1]+' · '+t+'/'+total:s.actor+' · '+t+'/'+total
  const book=!!s.unlock
  const say=(text,speaker=0,frame=null)=>{
   const person=s.cast?.[speaker]
   const name=person?`<div class="speaker">${portrait(person)}${person.name} · ${person.role}</div>`:book?`<div class="speaker">${art(current,'avatar')}${s.actor}</div>`:`<small>${s.actor}</small>`
   return name+sceneMarkup(frame)+`<div class="bubble">${text}</div>`
  }
- app.innerHTML=`<div class="chat ${book?'novel':''}"><div class="head row"><button class="round" aria-label="뒤로" onclick="leave()">${svg('back')}</button>
- <div class="identity">${art(current,'avatar')}<div><b>${s.title}</b><small>${s.actor} · ${t}/${s.steps.length}</small></div></div>
- ${book&&!done?`<button class="round" aria-label="이전 선택 취소" title="이전 선택 취소" onclick="rewind()" ${t?'':'disabled'}>${svg('undo')}</button>`:''}
+ app.innerHTML=`<div class="chat ${arc?'episodes':''} ${book?'novel':''}"><div class="head row"><button class="round" aria-label="뒤로" onclick="leave()">${svg('back')}</button>
+ <div class="identity">${art(current,'avatar')}<div><b>${s.title}</b>${arc?`<button class="contents" aria-label="회차 목차" onclick="contents()">${counter}${svg('right')}</button>`:`<small>${counter}</small>`}</div></div>
+ ${!done&&!pause?`<button class="round" aria-label="이전 선택 취소" title="이전 선택 취소" onclick="rewind()" ${t?'':'disabled'}>${svg('undo')}</button>`:''}
  <button class="round" aria-label="처음부터" onclick="restart()">${svg('reset')}</button></div>
- ${statusLine(s,log.history)}<section class="messages" aria-label="대화 내용">${s.cast||book?'':`<div class="banner scene">${art(current)}</div>`}<div class="narrative">${s.opening}</div>${say(s.first,0,chatScene(current,0))}
+ ${log.continued?'':statusLine(s,log.history)}<section class="messages" aria-label="대화 내용">${s.cast||book?'':`<div class="banner scene">${art(current)}</div>`}<div class="narrative">${s.opening}</div>${say(s.first,0,chatScene(current,0))}
  ${log.history.map(({user,choice},j)=>{
    const mine=`<div class="bubble mine">${escapeHTML(user)}</div>`
+   if(j>=s.steps.length)return seasonTurn(current,log,j,mine,say)
    const answer=book?bookOptions(s,log.history.slice(0,j))[choice][2]:null
    if(j===s.steps.length-1){
     const ending=log.end
     const text=answer??(s.outcomes?s.outcomes[ending]:s.steps[j][4+choice])
-    const hint=book&&ending!==2?`<p class="secret-tip">숨은 결말 힌트 · ${s.hint}</p>`:''
-    return mine+`<div class="ending"><small>${book&&ending===2?'숨은 ':''}결말 ${ending+1} / ${s.ends.length}</small><h2>${s.ends[ending]}</h2>${sceneMarkup(chatScene(current,j+1,ending))}<p class="narrative">${text}</p>${hint}</div>`
+    const hint=book&&!log.continued&&ending!==2?`<p class="secret-tip">숨은 결말 힌트 · ${s.hint}</p>`:''
+    return mine+`<div class="ending"><small>${arc?'1화 · ':''}${book&&ending===2?'숨은 ':''}결말 ${ending+1} / ${s.ends.length}</small><h2>${s.ends[ending]}</h2>${sceneMarkup(chatScene(current,j+1,ending))}<p class="narrative">${text}</p>${hint}</div>`
    }
    if(book)return mine+say(answer,0,chatScene(current,j+1,choice))
    if(s.scene){
@@ -211,14 +229,23 @@ function renderChat(){
    const reply=s.steps[j][4+choice]
 
    return mine+say(reply+'\n'+s.next[j],0,chatScene(current,j+1,choice))
- }).join('')}</section>
- <section class="chatfoot">${done?`<div class="row ${book?'book-actions':'center'}" style="gap:8px"><button class="secondary" onclick="leave()">돌아가기</button>${book?'<button class="secondary" onclick="rewind()">선택 바꾸기</button>':''}<button class="primary" onclick="restart()">${book?'처음부터':'다른 결말 보기'}</button></div>`:
- `<small id="hint">키워드 기반 체험판 · 선택지를 누르거나 직접 대사를 입력하세요.</small>
- <div class="options">${choicesAt(s,t).map(([str],k)=>`<button onclick="respond(${k})">${book&&k===2?svg('spark'):''}${str}</button>`).join('')}</div>
+ }).join('')}${nextChapter?chapterStart(current,log,t):''}</section>
+ <section class="chatfoot">${done||pause?`<div class="row book-actions">
+ <button class="secondary" onclick="leave()">돌아가기</button>
+ <button class="secondary" onclick="rewind()">선택 바꾸기</button>
+ ${pause?'<button class="primary" onclick="startNext()">2화 계속 읽기 →</button>':'<button class="primary" onclick="restart()">처음부터</button>'}</div>`:
+ `<small id="hint">선택지를 누르거나 직접 대사를 입력하세요. · 키워드 방식</small>
+ <div class="options">${choicesAt(s,t).map(([str],k)=>{
+   const bonus=k===2&&(book||offset>=0)
+   return `<button class="${bonus?'gold':''}" onclick="respond(${k})">${bonus?svg('spark'):''}${str}</button>`
+ }).join('')}</div>
  <form class="composer" onsubmit="event.preventDefault();respond(-1,this.elements.line.value)">
  <input id="line" name="line" aria-label="내 대사" maxlength="250" autocomplete="off" placeholder="대사 또는 행동 입력"><button class="round" aria-label="보내기">${svg('send')}</button></form>`}</section></div>`
  const area=document.querySelector('.messages')
- if(t){
+ if(nextChapter&&offset===0){
+  const heading=area.querySelector('.chapter:last-child')
+  area.scrollTop=heading.getBoundingClientRect().top-area.getBoundingClientRect().top-10
+ }else if(t){
   const mine=area.querySelectorAll('.mine')[t-1]
   const top=mine.getBoundingClientRect().top-area.getBoundingClientRect().top
   area.scrollTop=Math.min(area.scrollHeight-area.clientHeight,top+mine.offsetHeight+4)
@@ -232,6 +259,7 @@ if(history.state?.chat!=null&&state.chats[history.state.chat]){
 else go(0)
 
 function linkedBook(){
+ if(location.hash==='#summoner')return summoner
  return stories.find(s=>s.slug&&location.hash==='#'+s.slug)
 }
 function isShelfLink(){
@@ -239,6 +267,6 @@ function isShelfLink(){
 }
 function openShelfLink(){
  const direct=linkedBook()
- go(direct||isShelfLink()?3:0)
+ go(direct===summoner?0:direct||isShelfLink()?3:0)
  if(direct)details(stories.indexOf(direct))
 }
