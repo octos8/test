@@ -3,19 +3,22 @@
 function conversationAt(id,log){
  const turn=log.turn
  const scene=conversations[id]?.scenes[turn]
- const past=log.talks?.[turn]||[]
  const extra=turn===lengthOf(id)
+ const pause=seasons[id]&&turn===stories[id].steps.length&&!log.continued
+ const lines=log.talks?.[turn]||[]
+ const past=(pause?log.interlude:extra&&!log.extraOpen?log.coda:lines)||[]
+ const authored=lines.filter(m=>m.index!=null)
  const available=[]
  if(scene){
   for(let first=0;first<scene.length;first+=2){
-   const index=first+Number(past.some(m=>m.index===first))
-   if(!past.some(m=>m.index===index))available.push(index)
+   const index=first+Number(authored.some(m=>m.index===first))
+   if(!authored.some(m=>m.index===index))available.push(index)
   }
-  const follow=(past.at(-1)?.index??-2)+1
+  const follow=(authored.at(-1)?.index??-2)+1
   if(follow%2===1&&available.includes(follow))available.unshift(...available.splice(available.indexOf(follow),1))
  }
- const open=scene&&(!extra||log.extraOpen)
- return {past,scene,extra,open,available,active:!!(open&&available.length&&(extra||turn!==log.focus))}
+ const open=!extra||!!log.extraOpen
+ return {past,scene,extra,open,pause,lines,authored,available,active:!!(scene&&open&&available.length&&(extra||turn!==log.focus))}
 }
 function talkOptions(info){
  return info.available.map(index=>{
@@ -37,46 +40,48 @@ function refreshDialogue(){
 function switchMode(){
  const log=state.chats[current]
  const text=document.querySelector('#line')?.value
- const pending=document.querySelector('#hint')?.dataset.pending
  if(log.turn===lengthOf(current))log.extraOpen=!log.extraOpen
  else if(log.turn===log.focus)delete log.focus
  else log.focus=log.turn
  refreshDialogue()
  if(log.focus===log.turn&&log.talks?.[log.turn]?.length)showPlot()
- if(log.extraOpen&&!conversationAt(current,log).available.length)readFrom(5)
+ if(log.extraOpen&&!conversationAt(current,log).available.length&&log.talks?.[log.turn]?.at(-1)?.index!=null)readFrom(5)
  if(text&&document.querySelector('#line')){
   document.querySelector('#line').value=text
-  if(pending)askChoice()
  }
+}
+function freeLines(lines,say){
+ return (lines||[]).map(({user,reply,speaker})=>
+  `<div class="bubble mine">${escapeHTML(user)}</div>`+say(escapeHTML(reply),speaker)).join('')
 }
 function playedLines(id,log,turn,say){
  const data=conversations[id]
  const scene=data?.scenes[turn]
  const extra=turn===lengthOf(id)
- if(!scene||(extra&&!log.extraOpen))return ''
+ const coda=extra?freeLines(log.coda,say):''
+ if(extra&&!log.extraOpen)return coda
  const past=log.talks?.[turn]||[]
- const start=extra?`<section class="after"><small>완결 후 외전</small><h2>못다 한 이야기</h2><p class="narrative">${data.memory}</p></section>`:''
- return start+past.map(({index,user})=>{
+ const start=extra&&scene?`<section class="after"><small>완결 후 외전</small><h2>못다 한 이야기</h2><p class="narrative">${data.memory}</p></section>`:''
+ let scripted=0
+ return coda+start+past.map(line=>{
+  const {index,user}=line
+  if(index==null)return freeLines([line],say)
   const {reply}=scene[index]
   const cast=stories[id].cast
   const speaker=cast?Number(reply[0]):0
-  return `<div class="bubble mine">${escapeHTML(user)}</div>`+say(cast?reply.slice(1):reply,speaker)
- }).join('')+(extra&&past.length===scene.length?'<div class="signoff">외전 끝</div>':'')
-}
-function askChoice(){
- const hint=document.querySelector('#hint')
- hint.textContent='어느 선택지에 가까운가요? 아래에서 선택하면 작성한 대사로 진행해요.'
- hint.dataset.pending='1'
+  const signoff=extra&&++scripted===scene.length?'<div class="signoff">외전 끝 · 자유롭게 더 이야기해 보세요</div>':''
+  return `<div class="bubble mine">${escapeHTML(user)}</div>`+say(cast?reply.slice(1):reply,speaker)+signoff
+ }).join('')
 }
 function promptHeader(info){
- const remaining=info.scene?.length-info.past.length
- const text=info.extra?'외전':info.active?'더 대화하기':'이야기 선택'
+ const remaining=(info.scene?.length||0)-info.authored.length
+ const text=info.extra?'외전':info.active?'추천 대화':'이야기 선택'
  let action=''
  if(info.extra)action='<button onclick="switchMode()">결말로 돌아가기</button>'
  else if(remaining>0)action=`<button onclick="switchMode()">${info.active?'본편 선택지 보기':'더 대화하기 ('+remaining+')'} ${svg('right')}</button>`
- else if(info.past.length)action='<button onclick="showPlot()">직전 장면 보기</button>'
+ else if(info.past.length&&!info.extra)action='<button onclick="showPlot()">직전 장면 보기</button>'
  return `<div class="promptbar"><span>${text}${info.active?' · '+remaining+'개 남음':''}</span>${action}</div>
- <small id="hint" aria-live="polite"></small>`
+`
 }
 function showPlot(){
  const area=app.querySelector('.messages')
@@ -86,7 +91,7 @@ function showPlot(){
 function finishedButtons(log,info,pause){
  const menu='<button class="secondary" onclick="leave()">돌아가기</button>'
  if(info.extra&&info.open)return `<div class="row book-actions">${menu}<button class="primary" onclick="switchMode()">결말로 돌아가기</button></div>`
- const last=info.scene?`<button class="primary" onclick="switchMode()">${info.past.length?info.available.length?'외전 이어보기':'외전 다시 보기':'외전 대화 시작'} →</button>`:
+ const last=info.scene?`<button class="primary" onclick="switchMode()">${info.lines.length?info.available.length||info.lines.at(-1)?.kind?'외전 이어보기':'외전 다시 보기':'외전 대화 시작'} →</button>`:
  pause?'<button class="primary" onclick="startNext()">2화 계속 읽기 →</button>':'<button class="primary" onclick="restart()">처음부터</button>'
- return `<div class="row book-actions">${menu}<button class="secondary" onclick="rewind()">선택 바꾸기</button>${last}</div>`
+ return `<div class="row book-actions">${menu}<button class="secondary" onclick="rewind(false,true)">선택 바꾸기</button>${last}</div>`
 }

@@ -76,7 +76,7 @@ function card(i){
 }
 function shelf(){
  const heading=page===3
-  ? `<div class="shelf-title"><h2>${svg('pages')}한국 판타지 웹소설</h2><p>전 4화와 완결 후 외전 · 인물과 70번 넘게 대화해 보세요.</p></div>`
+  ? `<div class="shelf-title"><h2>${svg('pages')}한국 판타지 웹소설</h2><p>인물에게 직접 말을 걸어 보세요. 결말 뒤에도 대화할 수 있어요.</p></div>`
   : `<div class="bar"><h2>${svg('pages')}한국 판타지 웹소설</h2><button class="subtle" onclick="go(3)">모아 보기${svg('right')}</button></div>`
  return heading+`<section class="books" aria-label="한국 판타지 웹소설">${bookIds.map(card).join('')}</section>`
 }
@@ -85,7 +85,7 @@ const startLabel=i=>{
  if(!log)return '스토리 시작'
  if(log.turn===lengthOf(i)){
   const info=conversationAt(i,log)
-  if(info.open)return info.available.length?'외전 이어보기':'외전 다시 보기'
+  if(info.open)return info.available.length||info.past.at(-1)?.kind?'외전 이어보기':'외전 다시 보기'
   return info.scene?'결말과 외전 보기':'결말 다시 보기'
  }
  if(log.turn===stories[i].steps.length&&!log.continued)return '1화 결말부터 이어보기'
@@ -116,7 +116,7 @@ function details(i){
  const s=stories[i]
  modal.innerHTML=`<div class="banner ${s.cast?'together':''}">${art(i)}<button aria-label="닫기" class="round close" onclick="modal.close()">${svg('x')}</button></div>
  <div class="sheet">${s.tags.map(t=>`<span class="tag">#${t}</span>`).join('')}<h2>${s.title}</h2><p>${s.hook}</p>
- <div class="details">${s.original?`<div class="byline"><span>원작</span>${s.author} 《${s.original}》 (${s.year})</div>`:''}<div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>작품 분량</span>${seasons[i]?'4화 + 외전 · 최대 '+(lengthOf(i)+conversations[i].count)+'회 대화':'선택 '+lengthOf(i)+'회'} · 결말 3개</div></div>${chapterInfo(i)}${album(i)}
+ <div class="details">${s.original?`<div class="byline"><span>원작</span>${s.author} 《${s.original}》 (${s.year})</div>`:''}<div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>작품 분량</span>${seasons[i]?'4화 + 외전 · 자유 대화':'선택 '+lengthOf(i)+'회'} · 결말 3개</div></div><p class="guide">말을 직접 입력하면 인물이 반응해요. 선택지를 누르거나 같은 뜻의 행동을 입력하면 이야기가 진행돼요.</p>${chapterInfo(i)}${album(i)}
  <div class="actions"><button class="primary" onclick="start(${i})">${svg('chat')}${startLabel(i)}</button>${bookmark(i)}</div></div>`
  modal.setAttribute('aria-label',s.title);modal.showModal()
 }
@@ -127,7 +127,7 @@ function start(i){
  history.pushState({chat:i,page},'','#story-'+i)
  renderChat()
  const info=conversationAt(i,state.chats[i])
- if(info.extra&&info.open&&!info.available.length)readFrom(5)
+ if(info.extra&&info.open&&!info.available.length&&info.past.at(-1)?.index!=null)readFrom(5)
 }
 function fresh(){state.chats[current]={version:stories[current].version,turn:0,history:[],time:Date.now()};save()}
 function leave(){
@@ -149,22 +149,29 @@ function restart(){
  modal.innerHTML='<div class="sheet" style="padding-top:22px"><h2>처음부터 다시 시작할까요?</h2><p>현재 대화는 지워져요. 수집한 최종 결말은 남아요.</p><div class="actions"><button class="secondary" onclick="modal.close()">취소</button><button class="primary" onclick="modal.close();fresh();renderChat()">다시 시작</button></div></div>'
  modal.showModal()
 }
-function rewind(confirmed=false){
+function rewind(confirmed=false,changePlot=false){
  const entry=state.chats[current]
  const info=conversationAt(current,entry)
- if(info.open&&info.past.length){
+ if(info.past.length&&!changePlot){
   info.past.pop()
-  delete entry.focus
+  if(!info.extra)delete entry.focus
   refreshDialogue()
   return
  }
- if(info.extra&&info.past.length&&!confirmed){
+ if((info.extra&&(info.lines.length||entry.coda?.length)||info.pause&&entry.interlude?.length)&&!confirmed){
   modal.setAttribute('aria-label','결말 선택으로 돌아가기')
-  modal.innerHTML='<div class="sheet toc"><h2>결말을 바꿀까요?</h2><p>지금 읽던 외전 대화는 초기화돼요. 수집한 결말은 그대로 남아요.</p><div class="actions"><button class="secondary" onclick="modal.close()">취소</button><button class="primary" onclick="modal.close();rewind(true)">선택 바꾸기</button></div></div>'
+  modal.innerHTML='<div class="sheet toc"><h2>결말을 바꿀까요?</h2><p>이 결말 뒤에 나눈 대화는 지워져요. 수집한 결말은 그대로 남아요.</p><div class="actions"><button class="secondary" onclick="modal.close()">취소</button><button class="primary" onclick="modal.close();rewind(true,true)">선택 바꾸기</button></div></div>'
   modal.showModal()
   return
  }
  if(entry.talks)delete entry.talks[entry.turn]
+ if(info.extra)delete entry.coda
+ if(entry.turn===stories[current].steps.length&&entry.continued&&entry.interlude?.length){
+  delete entry.continued
+  refreshDialogue()
+  return
+ }
+ if(info.pause)delete entry.interlude
  delete entry.extraOpen
  delete entry.focus
  const log=state.chats[current]
@@ -191,29 +198,28 @@ function portrait(c){return `<i class="art face" aria-hidden="true" style="${til
 function respond(choice,raw=''){
  const log=state.chats[current],s=stories[current],t=log.turn
  const info=conversationAt(current,log)
- if(t>=lengthOf(current)&&!info.active)return
- let options=info.active?talkOptions(info):choicesAt(s,t)
+ const plot=info.extra||info.pause?[]:choicesAt(s,t)
+ let options=info.active?talkOptions(info):plot
  if(choice<0){
-  raw=raw.trim();if(!raw)return
-  let exact=options.findIndex(([label])=>label===raw)
-  // Explicit plot commands still work while the conversation prompts are visible.
-  if(info.active&&!info.extra&&exact<0){
-   const plot=choicesAt(s,t)
-   const direct=plot.findIndex(([label])=>label===raw)
-   if(direct>=0){
-    exact=direct
-    options=plot
-    info.active=false
+  raw=raw.trim().slice(0,250)
+  if(!raw)return
+  const match=scriptedMatch(current,log,raw,info,plot)
+  if(!match){
+   const line=answerFor(current,log,raw,plot)
+   if(info.pause)(log.interlude??=[]).push(line)
+   else if(info.extra&&!info.open)(log.coda??=[]).push(line)
+   else{
+    log.talks??={}
+    const lines=log.talks[t]??=[]
+    lines.push(line)
    }
-  }
-  const matches=exact>=0?[exact]:options.flatMap(([,pattern],k)=>pattern.test(raw)?[k]:[])
-  if(matches.length!==1){
-   askChoice()
+   refreshDialogue()
+   document.querySelector('#line').focus({preventScroll:true})
    return
   }
-  choice=matches[0]
- }else if(document.querySelector('#hint').dataset.pending){
-  raw=document.querySelector('#line').value.trim()
+  info.active=match.topic
+  options=match.topic?talkOptions(info):plot
+  choice=match.choice
  }
  if(!options[choice])return
  if(info.active){
@@ -250,7 +256,7 @@ function renderChat(){
  }
  app.innerHTML=`<div class="chat ${arc?'episodes':''} ${book?'novel':''}"><div class="head row"><button class="round" aria-label="뒤로" onclick="leave()">${svg('back')}</button>
  <div class="identity">${art(current,'avatar')}<div><b>${s.title}</b>${arc?`<button class="contents" aria-label="회차 목차" onclick="contents()">${counter}${svg('right')}</button>`:`<small>${counter}</small>`}</div></div>
- ${(!done&&!pause)||(info.open&&info.past.length)?`<button class="round" aria-label="이전 선택 취소" title="이전 선택 취소" onclick="rewind()" ${t||info.past.length?'':'disabled'}>${svg('undo')}</button>`:''}
+ ${(!done&&!pause)||info.past.length?`<button class="round" aria-label="이전 선택 취소" title="이전 선택 취소" onclick="rewind()" ${t||info.past.length?'':'disabled'}>${svg('undo')}</button>`:''}
  <button class="round" aria-label="처음부터" onclick="restart()">${svg('reset')}</button></div>
  ${log.continued?'':statusLine(s,log.history)}<section class="messages" aria-label="대화 내용">${s.cast||book?'':`<div class="banner scene">${art(current)}</div>`}<div class="narrative">${s.opening}</div><div class="beat">${say(s.first,0,chatScene(current,0))}</div>
  ${log.history.map(({user,choice},j)=>{
@@ -261,7 +267,7 @@ function renderChat(){
     const ending=log.end
     const text=answer??(s.outcomes?s.outcomes[ending]:s.steps[j][4+choice])
     const hint=book&&!log.continued&&ending!==2?`<p class="secret-tip">숨은 결말 힌트 · ${s.hint}</p>`:''
-    return mine+`<div class="ending"><small>${arc?'1화 · ':''}${book&&ending===2?'숨은 ':''}결말 ${ending+1} / ${s.ends.length}</small><h2>${s.ends[ending]}</h2>${sceneMarkup(chatScene(current,j+1,ending))}<p class="narrative">${text}</p>${hint}</div>`
+    return mine+`<div class="ending"><small>${arc?'1화 · ':''}${book&&ending===2?'숨은 ':''}결말 ${ending+1} / ${s.ends.length}</small><h2>${s.ends[ending]}</h2>${sceneMarkup(chatScene(current,j+1,ending))}<p class="narrative">${text}</p>${hint}</div>`+freeLines(log.interlude,say)
    }
    if(book)return mine+'<div class="beat">'+say(answer,0,chatScene(current,j+1,choice))+'</div>'
    if(s.scene){
@@ -277,19 +283,19 @@ function renderChat(){
  <div class="options ${info.active?'topics':''}">${(info.active?talkOptions(info):choicesAt(s,t)).map(([str],k)=>{
    const bonus=!info.active&&k===2&&(book||offset>=0)
    return `<button class="${bonus?'gold':''}" onclick="respond(${k})">${bonus?svg('spark'):''}${str}</button>`
- }).join('')}</div>
+ }).join('')}</div>`}
  <form class="composer" onsubmit="event.preventDefault();respond(-1,this.elements.line.value)">
- <input id="line" name="line" aria-label="내 대사" maxlength="250" autocomplete="off" placeholder="대사 또는 행동 입력 · 키워드 방식"><button class="round" aria-label="보내기">${svg('send')}</button></form>`}</section></div>`
+ <input id="line" name="line" aria-label="내 대사" maxlength="250" autocomplete="off" placeholder="직접 말하거나 행동을 적어 보세요"><button class="round" aria-label="보내기">${svg('send')}</button></form></section></div>`
  const area=document.querySelector('.messages')
  if(info.extra&&info.open&&!info.past.length){
   area.scrollTop=area.scrollHeight
- }else if(nextChapter&&offset===0){
+ }else if(nextChapter&&offset===0&&!info.past.length){
   const heading=area.querySelector('.chapter:last-child')
   area.scrollTop=heading.getBoundingClientRect().top-area.getBoundingClientRect().top-10
  }else if(t||info.past.length){
   const mine=Array.from(area.querySelectorAll('.mine')).at(-1)
   const top=mine.getBoundingClientRect().top-area.getBoundingClientRect().top
-  area.scrollTop=info.open&&info.past.length?area.scrollHeight:Math.min(area.scrollHeight-area.clientHeight,top+mine.offsetHeight+4)
+  area.scrollTop=info.past.length?area.scrollHeight:Math.min(area.scrollHeight-area.clientHeight,top+mine.offsetHeight+4)
  }
 }
 if(history.state?.chat!=null&&state.chats[history.state.chat]){

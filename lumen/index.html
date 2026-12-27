@@ -307,7 +307,11 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
 .options.topics button:hover{background:#293950}
 .options.topics button:only-child{grid-column:1/-1}
 .novel .options.topics button:nth-child(3){grid-column:auto}
-#hint:not(:empty){margin:3px 0;color:#ffe5bf}
+.book-actions+.composer{margin-top:12px}
+.sheet p.guide{font-size:13px;line-height:1.6;margin:12px 0;color:#bbb8cd}
+.composer input::placeholder{font-size:14px}
+@media(max-width:360px){.composer input::placeholder{font-size:13px}}
+@media(max-height:520px){.chatfoot{padding-block:4px}.chat .head{height:52px}.chatfoot .options{margin-block:3px}.chatfoot .promptbar{min-height:24px}.chatfoot .promptbar button{min-height:24px}}
 .after{text-align:center;border-top:1px solid var(--edge);padding:24px 0 0;margin-top:20px}
 .after h2{display:block;margin:7px auto;font-size:20px}
 .after small,.signoff{color:var(--purple)}
@@ -325,7 +329,9 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
 <script src="scenes.js?v=long1"></script>
 <script src="episodes.js?v=novel1"></script>
 <script src="dialogues.js?v=novel1"></script>
-<script src="talk.js?v=novel1"></script>
-<script src="app.js?v=novel1"></script>
+<script src="talk.js?v=reply1"></script>
+<script src="voices.js?v=reply1"></script>
+<script src="chat.js?v=reply1"></script>
+<script src="app.js?v=reply1"></script>
 </body>
 </html>
