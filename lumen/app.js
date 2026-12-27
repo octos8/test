@@ -143,6 +143,7 @@ function leave(){
  if(history.state?.chat!=null)history.back();else go(2)
 }
 window.onpopstate=e=>{
+ if(aiLinked()){openAi(false);return}
  if(modal.open)modal.close()
  if(e.state?.chat!=null&&(state.chats[e.state.chat]||e.state.chat===featured&&state.rescue)){current=e.state.chat;renderChat();return}
  if(isShelfLink()||linkedBook()){
@@ -339,7 +340,8 @@ function renderChat(){
   area.scrollTop=info.past.length?area.scrollHeight:Math.min(area.scrollHeight-area.clientHeight,top+mine.offsetHeight+4)
  }
 }
-if(history.state?.chat!=null&&(state.chats[history.state.chat]||history.state.chat===featured&&state.rescue)){
+if(aiLinked())openAi(false)
+else if(history.state?.chat!=null&&(state.chats[history.state.chat]||history.state.chat===featured&&state.rescue)){
  current=history.state.chat
  page=history.state.page??0
  renderChat()
@@ -370,7 +372,7 @@ function rescueDetails(){
  <div class="sheet"><span class="tag">#헌터물</span><span class="tag">#자유진행</span><h2>${summoner.title}</h2>
  <p>${rescueHook}</p><div class="details"><div><span>내 역할</span>마력이 1인 F급 소환사</div><div><span>첫 목표</span>청운역에서 갇힌 승객 세 명 구조</div>
  ${summoner.cast.map(person=>`<div class="cast">${portrait(person)} ${person.name} · S급 ${person.role}</div>`).join('')}</div>
- <div class="actions"><button class="primary" onclick="start(${featured})">${svg('chat')}${startLabel(featured)}</button>${bookmark(featured)}</div></div>`
+ <div class="actions"><button class="primary" onclick="start(${featured})">${svg('chat')}${startLabel(featured)}</button>${bookmark(featured)}</div>${aiEntry()}</div>`
  modal.setAttribute('aria-label',summoner.title)
  modal.showModal()
 }
@@ -404,7 +406,7 @@ function renderRescue(){
  <div class="identity">${art(featured,'avatar')}<div><b>${summoner.title}</b><small>${session.turns.length?`${session.turns.length}턴 · `:""}${incident.place}</small></div></div>
  <button class="round" aria-label="마지막 턴 되돌리기" title="마지막 턴 되돌리기" onclick="rewind()" ${session.turns.length?'':'disabled'}>${svg('undo')}</button>
  <button class="round" aria-label="처음부터" onclick="restart()">${svg('reset')}</button></div>
- <div class="hud" aria-label="현장 상황">${status.map(label=>`<span>${label}</span>`).join('')}</div>
+ <div class="hud" aria-label="현장 상황">${status.map(label=>`<span>${label}</span>`).join('')}${aiEntry('subtle')}</div>
  <section class="messages" role="log" aria-label="대화 내용"><div class="narrative rescue-intro">${rescueIntro}</div>${bubble(rescueFirst,0,['cast',0])}${transcript}</section>
  <section class="chatfoot"><form class="composer" onsubmit="event.preventDefault();sendLine(this)"><input id="line" name="line" aria-label="내 대사나 행동" maxlength="250" autocomplete="off" enterkeyhint="send" placeholder="대사나 행동을 입력하세요"><button class="round" aria-label="보내기">${svg('send')}</button></form></section></div>`
  const area=app.querySelector('.messages')

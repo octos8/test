@@ -1,1 +1,5 @@
 /Lumen.html
+
+.lumen-data/
+.env
+.env.*
