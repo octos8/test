@@ -26,8 +26,9 @@ let page=0,filter="전체",query="",current=0,scrollYBefore=0
 const tabs=["홈","탐색","내 서재","명작"]
 const bookIds=classics.map(s=>stories.indexOf(s))
 function art(i,cl=''){
- const s=stories[i]
- return `<span aria-hidden="true" class="art cover ${s.original?'classic':''} ${cl}" style="${tileStyle(s.column??(8+i),4,4)}"></span>`
+ // Classic novels occupy the top row, then the original stories in library order.
+ const cover=stories[i].column??(4+i)
+ return `<span aria-hidden="true" class="art cover ${cl}" style="${tileStyle(cover,4,3)}"></span>`
 }
 function bookmark(i,cl='round'){
  const on=state.saved.includes(i)

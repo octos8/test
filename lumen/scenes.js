@@ -8,7 +8,7 @@ const sceneSheets = {
  ]},
  cast: {cols:3, rows:3, offset:3, labels:[
   '소환진에서 나타난 세리아','장난스레 윙크하는 연화','미소 짓는 베라',
-  '빗자루를 쥐고 얼굴을 붉힌 세리아','검을 뽑아 든 연화','공간의 문을 연 베라'
+  '빗자루를 들고 화내는 세리아','검을 뽑아 든 연화','공간의 문을 연 베라'
  ]},
  quest: {cols:4, rows:4, labels:[
   '세리아가 선로를 얼린 순간','연화가 거미의 발을 막는 순간','베라의 거울에 비친 거미','마력 한 점에 이끌린 거미',
@@ -46,7 +46,7 @@ function chatScene(story,turn,choice,speaker){
  return null
 }
 
-// Crop just inside each colored-pencil panel, including on fractional-pixel screens.
+// Crop just inside each illustration, including on fractional-pixel screens.
 function tileStyle(index,cols,rows){
  const pos=(n,total)=>100*(n*1.026+0.013)/(total*1.026-1)
  const x=pos(index%cols,cols),y=pos(Math.floor(index/cols),rows)
