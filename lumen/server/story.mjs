@@ -22,6 +22,28 @@ const format = {
 const initial = '청운역 승강장. 갇힌 사람 3명, 구조 0명. 세리아가 함께 있고 연화·베라는 소환진 너머에 있다.'
 const opening = '세리아예요. 빙결의 여왕이라 불리죠. 당신이 소환진 너머로 사람을 살려 달라고 한 말, 들었어요. 저기 검은 발톱 보여요? 제가 막는 동안 함께 세 사람을 빼낼 수 있어요.'
 
+// Pausing an offered action is reversible and should never let the model
+// accidentally carry out the very action the player asked it to hold.
+function pauseTurn(input,previous,playerName,newName) {
+ const text=input.replace(/^[ㅇㅋㅎㄱ]+[,.!~]?\s*/u,'').replace(/^(?:오케이|응|네|좋아)[,.!~]?\s*/,'').replace(/^(?:근데|그런데|하지만)\s*/,'')
+ const wait=text.match(/^(?:(?:잠깐|잠시)(?:만)?|한\s*번만)\s*(?:기다려(?:\s*줘)?|기달려|멈춰|기다리자|멈추자)(?:\s*(?:요|주세요))?[.!~\sㅋㅎ]*/u)
+  ||text.match(/^(?:잠깐만|잠시만)[.!~\sㅋㅎ]*$/u)
+ if(!wait)return null
+ const reason=text.slice(wait[0].length).trim()
+ // Mixed requests retain the full generative path and their original wording.
+ if(reason&&!/^(?:(?:나|저)\s*)?신발끈(?:\s*(?:좀|을|이|을\s*좀))?(?:\s*(?:묶을게|묶고|풀렸어|매고|매야|묶고\s*갈게|풀림|묶어야))?[.!~\sㅋㅎ]*$/u.test(reason))return null
+ const speaker=previous?.lines.findLast(line=>line.speaker!=='서술')?.speaker||'세리아'
+ const polite=speaker==='세리아'
+ const reply=reason?(polite?'네. 신발끈 다 묶을 때까지 기다릴게요.':'응. 신발끈 다 묶고 말해 줘.'):
+  polite?'알겠어요. 움직이지 않고 기다릴게요.':'알았어. 준비되면 말해 줘.'
+ return {
+  playerName,
+  scene:previous?.scene||'청운역 승강장',
+  memory:previous?.memory||initial,
+  lines:[{speaker,text:(newName?newName+(polite?' 님, ':', '):'')+reply}]
+ }
+}
+
 function turnHint(input) {
  const term = input.normalize('NFC').toLowerCase().trim()
  if (/^(?:ㅇㅋ|ok|ㅇㅇ|ㄱㄱ|ㄱ자|렛츠고)(?=$|[\s,.!~])/.test(term)) return '동의나 진행 요청으로 시작한다. 뒤에 조건이 있으면 그 조건을 함께 반영한다.'
@@ -89,6 +111,8 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
  const previous=history.at(-1)
  const newName=namedPlayer(player)
  const playerName=newName||previous?.playerName||''
+ const pause=pauseTurn(player,previous,playerName,newName)
+ if(pause)return pause
  const hint=turnHint(player)
  const snapshot=JSON.stringify({플레이어이름:playerName,장소:previous?.scene||'청운역 승강장',기억:previous?.memory||initial,짧은말힌트:hint})
  const recent=dialogueContext(history)
@@ -116,7 +140,11 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
   if(data)break
  }
  if(!data)throw new Error('Invalid story response')
- const lines=data.lines.map(({speaker,text})=>({speaker,text:text.trim()}))
+ const lines=[]
+ for(const {speaker,text} of data.lines){
+  const trimmed=text.trim()
+  if(!lines.some(line=>line.speaker===speaker&&line.text===trimmed))lines.push({speaker,text:trimmed})
+ }
  const firstSpeaker=lines.find(line=>line.speaker!=='서술')
  if(newName&&firstSpeaker&&!firstSpeaker.text.includes(newName)){
   firstSpeaker.text=newName+(firstSpeaker.speaker==='세리아'?' 님, ':', ')+firstSpeaker.text

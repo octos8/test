@@ -93,7 +93,7 @@ try{
   ['ㄴㄴ','거절'],
   ['ㄴㄴ, 왼쪽만 막아줘 (무전기를 든다)','거절'],
   ['ㅇㅋ','동의'],
-  ['ㅇㅋ 근데 잠깐 기달려','동의'],
+  ['ㅇㅋ 근데 잠깐 기달려. 무전기부터 꺼내줘','동의'],
   ['ㄹㅇ?','정말'],
   ['👋','인사'],
   ['왼쪽만 막아주고 (무전기를 든다)',''],
@@ -128,6 +128,12 @@ try{
   return provider(url,options)
  })
  assert.equal(echoes,2)
+ const paused=await writeTurn({url:'https://example.invalid',model:'test'},previous,
+  'ㅇㅋ 근데 잠깐 기달려 ㅋㅋ 나 신발끈',async()=>{throw new Error('Pausing should avoid changing the scene')})
+ assert.equal(paused.scene,previous[0].scene)
+ assert.equal(paused.memory,previous[0].memory)
+ assert.match(paused.lines[0].text,/신발끈.*기다릴게요/)
+
 
  await assert.rejects(writeTurn({url:'https://example.invalid',model:'test'},[],'시험',async()=>new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}))))
  console.log('AI response contract, credit accounting, duplicate requests, error recovery, session isolation and refill passed')
