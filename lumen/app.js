@@ -1,4 +1,5 @@
 const paths={
+ expand:'<path d="M14 4h6v6M20 4l-6 6M10 20H4v-6m0 6 6-6"/>',
  search:'<circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/>',
  book:'<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z"/>',
  chat:'<path d="M12 3C6 3 2 6.9 2 11.8c0 2.5 1.1 4.6 3.2 6.2l-.6 3.4 4.3-1.5q1.4.4 3.1.4c5.8 0 10-3.8 10-8.5S18 3 12 3Z"/><path d="M8 11.9h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.7"/>',
@@ -134,35 +135,40 @@ function statusLine(s,history){
 }
 function renderChat(){
  const s=stories[current],log=state.chats[current],t=log.turn,done=t===s.steps.length
- const say=(text,speaker=0)=>{
+ const say=(text,speaker=0,frame=null)=>{
   const person=s.cast?.[speaker]
   const name=person?`<div class="speaker">${portrait(person)}${person.name} · ${person.role}</div>`:`<small>${s.actor}</small>`
-  return name+`<div class="bubble">${text}</div>`
+  return name+sceneMarkup(frame)+`<div class="bubble">${text}</div>`
  }
  app.innerHTML=`<div class="chat"><div class="head row"><button class="round" aria-label="뒤로" onclick="leave()">${svg('back')}</button>
  <div class="identity">${art(current,'avatar')}<div><b>${s.title}</b><small>${s.actor} · ${t}/${s.steps.length}</small></div></div>
  <button class="round" aria-label="처음부터" onclick="restart()">${svg('reset')}</button></div>
- ${statusLine(s,log.history)}<section class="messages" aria-label="대화 내용"><div class="banner scene">${art(current)}</div><div class="narrative">${s.opening}</div>${say(s.first)}
+ ${statusLine(s,log.history)}<section class="messages" aria-label="대화 내용">${s.cast?'':`<div class="banner scene">${art(current)}</div>`}<div class="narrative">${s.opening}</div>${say(s.first,0,chatScene(current,0))}
  ${log.history.map(({user,choice},j)=>{
    const mine=`<div class="bubble mine">${escapeHTML(user)}</div>`
    if(j===s.steps.length-1){
     const ending=log.end
     const text=s.outcomes?s.outcomes[ending]:s.steps[j][4+choice]
-    return mine+`<div class="ending"><small>결말 ${ending+1} / ${s.ends.length}</small><h2>${s.ends[ending]}</h2><p class="narrative">${text}</p></div>`
+    return mine+`<div class="ending"><small>결말 ${ending+1} / ${s.ends.length}</small><h2>${s.ends[ending]}</h2>${sceneMarkup(chatScene(current,j+1,ending))}<p class="narrative">${text}</p></div>`
    }
    if(s.scene){
     const {speaker,enter,line,event}=s.scene(log.history.slice(0,j+1))
-    return mine+(enter?`<div class="summon">${enter}</div>`:'')+say(line,speaker)+`<div class="narrative event">${event}</div>`
+    return mine+(enter?`<div class="summon">${enter}</div>`:'')+say(line,speaker,chatScene(current,j+1,choice,speaker))+`<div class="narrative event">${event}</div>`
    }
    const reply=s.steps[j][4+choice]
 
-   return mine+say(reply+'\n'+s.next[j])
+   return mine+say(reply+'\n'+s.next[j],0,chatScene(current,j+1,choice))
  }).join('')}</section>
  <section class="chatfoot">${done?`<div class="row center" style="gap:10px"><button class="secondary" onclick="leave()">돌아가기</button><button class="primary" onclick="restart()">다른 결말 보기</button></div>`:
  `<small id="hint">키워드 기반 체험판 · 선택지를 누르거나 직접 대사를 입력하세요.</small>
  <div class="options">${choicesAt(s,t).map(([str],k)=>`<button onclick="respond(${k})">${str}</button>`).join('')}</div>
  <form class="composer" onsubmit="event.preventDefault();respond(-1,this.elements.line.value)">
  <input id="line" name="line" aria-label="내 대사" maxlength="250" autocomplete="off" placeholder="대사 또는 행동 입력"><button class="round" aria-label="보내기">${svg('send')}</button></form>`}</section></div>`
- const area=document.querySelector('.messages');if(t)area.scrollTop=area.scrollHeight
+ const area=document.querySelector('.messages')
+ if(t){
+  const mine=area.querySelectorAll('.mine')[t-1]
+  const top=mine.getBoundingClientRect().top-area.getBoundingClientRect().top
+  area.scrollTop=Math.min(area.scrollHeight-area.clientHeight,top+mine.offsetHeight+4)
+ }
 }
 if(history.state?.chat!=null&&state.chats[history.state.chat]){current=history.state.chat;renderChat()}else go(0)

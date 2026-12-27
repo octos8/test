@@ -181,12 +181,40 @@ main{padding-top:16px}.hero{min-height:365px;padding:24px;align-items:end;border
  .options:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
  .options:has(button:nth-child(4)) button{padding:7px 3px;font-size:12px}
 }
+.still-cast{background-image:url(assets/cast.webp)}
+.still-quest{background-image:url(assets/quest.webp)}
+.still-clues{background-image:url(assets/clues.webp)}
+.still{display:block;aspect-ratio:var(--ratio);width:100%;background-repeat:no-repeat;background-color:#25252e}
+.illustration{display:block;position:relative;border-radius:5px 17px 17px;overflow:hidden;margin:9px 0 8px;width:min(90%,390px,46dvh);cursor:zoom-in}
+.illustration.vertical{width:min(76%,254px,23dvh)}
+.illustration .expand{display:grid;place-items:center;position:absolute;bottom:9px;right:9px;width:27px;height:27px;color:white;border-radius:50%;background:#10101b80}
+.expand svg{width:16px;height:16px}
+.illustration:hover .expand{background:#151520db}
+.ending .illustration{margin:16px auto;border-radius:16px}
+.messages:has(.speaker)>.narrative:first-child{font-size:14px;line-height:1.72;margin:0 auto 12px;white-space:pre-line}
+.messages:has(.speaker)>.event{line-height:1.65}
+.messages:has(.speaker) .bubble{margin-bottom:12px}
+dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;background:none}
+.viewer .still{width:min(92vw,850px,calc((94dvh - 118px) * var(--ratio)));border-radius:16px}
+.viewer{display:flex;flex-direction:column;align-items:center;gap:8px}
+.viewer .close{position:static;align-self:end;background:#24242e}
+.viewer .slide-controls:not([hidden]){display:flex;align-items:center;justify-content:center;gap:16px;padding:4px;background:#24242e;border-radius:30px}
+.viewer .large-art{touch-action:pan-y pinch-zoom}
+.slide-controls output{font-size:14px;min-width:42px;text-align:center;color:white}
+.slide-controls .round{background:transparent}
+@media(max-width:550px){
+ .messages{padding:14px 4.5%}
+ .messages .scene{margin:-14px -5% 0}
+ .messages .bubble{font-size:14px;padding:10px 14px}
+ .chatfoot{padding:9px 4.5% max(12px,env(safe-area-inset-bottom))}
+}
 </style>
 <body>
 <div id="app"></div>
 <dialog id="modal"></dialog><div role="status" id="toast"></div>
 <script src="stories.js"></script>
 <script src="summoner.js"></script>
+<script src="scenes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

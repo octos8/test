@@ -1,0 +1,83 @@
+// Scenes are derived from saved choices so replay and resume show the same frames.
+const sceneSheets = {
+ cast: {cols:3, rows:2, ratio:0.75, labels:[
+  '소환진에서 나타난 세리아','장난스레 윙크하는 연화','미소 짓는 베라',
+  '빗자루를 쥐고 얼굴을 붉힌 세리아','검을 뽑아 든 연화','공간의 문을 연 베라'
+ ]},
+ quest: {cols:2, rows:4, ratio:1.5, labels:[
+  '세리아가 선로를 얼린 순간','연화가 거미의 발을 막는 순간','베라의 거울에 비친 거미','마력 한 점에 이끌린 거미',
+  '아이스크림을 나눠 주는 세리아','떡볶이를 먹는 연화','옥상 정원으로 초대하는 베라','길드 사무실에 모인 세 사람'
+ ]},
+ clues: {cols:4, rows:4, ratio:4/3, labels:[
+  '기차 유리창의 고래 그림','승강장에 떨어진 호루라기와 승차권','벚꽃 아래 두 사람의 사진','사진관의 즉석카메라',
+  '검은 장미와 계약서','황제의 인장','겹치는 두 얼굴의 홀로그램','기억을 담은 칩',
+  '해 질 무렵의 라디오 부스','책상 위에 놓인 편지','호수에 비친 달','손끝에 내려앉은 나비',
+  '무덤 앞에 놓인 청운검','대숲에 드리운 사형의 그림자','폐역에서 깨어난 거미','빛이 스며드는 폐역'
+ ]}
+}
+
+function chatScene(story,turn,choice,speaker){
+ if(story!==featured){
+  if(turn!==1)return null
+  return ['clues',story*2+choice]
+ }
+ switch(turn){
+  case 0:return ['cast',0]
+  case 1:return choice===0?['cast',3]:['clues',14]
+  case 2:return ['cast',speaker+3]
+  case 3:return ['cast',choice===0?speaker:speaker+3]
+  case 4:return ['quest',choice]
+  case 5:return ['quest',2+choice]
+  case 6:return ['quest',4+choice]
+ }
+ return null
+}
+
+function sceneMarkup(frame,zoom=false){
+ if(!frame)return ''
+ const [sheet,index]=frame
+ const {cols,rows,ratio,labels}=sceneSheets[sheet]
+ const label=labels[index]
+ // Inset tile edges slightly to avoid bleeding between neighboring frames.
+ const pos=(n,total)=>100*(n*1.026+0.013)/(total*1.026-1)
+ const x=pos(index%cols,cols),y=pos(Math.floor(index/cols),rows)
+ const tile=`<span role="img" aria-label="${label}" class="still still-${sheet}" style="--ratio:${ratio};background-size:${cols*102.6}% ${rows*102.6}%;background-position:${x}% ${y}%"></span>`
+ if(zoom)return tile
+ return `<button class="illustration ${sheet==='cast'?'vertical':''}" aria-label="${label} 크게 보기" data-sheet="${sheet}" data-index="${index}" onclick="openFrame(this)">${tile}<span class="expand">${svg('expand')}</span></button>`
+}
+
+function openFrame(source){
+ const frames=[...document.querySelectorAll('.messages .illustration')]
+ let cursor=frames.indexOf(source)
+ const draw=()=>{
+  const {sheet,index}=frames[cursor].dataset
+  modal.querySelector('.large-art').innerHTML=sceneMarkup([sheet,Number(index)],true)
+  modal.querySelector('output').textContent=`${cursor+1} / ${frames.length}`
+ }
+ const move=delta=>{cursor=(cursor+delta+frames.length)%frames.length;draw()}
+ modal.setAttribute('aria-label','대화 속 장면')
+ modal.innerHTML=`<div class="viewer"><button class="round close" aria-label="닫기" onclick="modal.close()">${svg('x')}</button>
+ <div class="large-art"></div><div class="slide-controls">
+ <button class="round previous" aria-label="이전 장면">${svg('back')}</button>
+ <output></output>
+ <button class="round next" aria-label="다음 장면">${svg('right')}</button>
+ </div></div>`
+ modal.querySelector('.slide-controls').hidden=frames.length<2
+ modal.querySelector('.previous').onclick=()=>move(-1)
+ modal.querySelector('.next').onclick=()=>move(1)
+ const large=modal.querySelector('.large-art')
+ let startX
+ large.ontouchstart=e=>{startX=e.touches.length===1?e.touches[0].clientX:null}
+ large.ontouchend=e=>{
+  if(startX==null||e.touches.length)return
+  const dx=e.changedTouches[0].clientX-startX
+  if(Math.abs(dx)>45)move(dx<0?1:-1)
+  startX=null
+ }
+ modal.querySelector('.viewer').onkeydown=e=>{
+  if(e.key==='ArrowRight')move(1)
+  if(e.key==='ArrowLeft')move(-1)
+ }
+ draw()
+ modal.showModal()
+}
