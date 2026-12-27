@@ -4,7 +4,7 @@ const direction = `한국어 스토리챗 《F급인 내 소환수는 S급》에
 
 오타, 초성, 반말, 다른 언어가 섞여도 직전 대화에서 뜻을 읽는다. 괄호나 별표 속 행동과 대사가 함께 있으면 둘 다 반영한다. 동의에 조건이 붙으면 조건을 우선한다. 거절한 제안은 실행하지 않는다. 캐릭터에게 부탁한 행동은 그 캐릭터가 직접 해 보거나, 바로 못 하는 이유를 말한다. 단순한 인사나 농담에도 상황에 맞게 반응한다. 가리키는 대상이나 의도가 불분명하면 구체적으로 한 번 묻고 장면은 그대로 둔다. 서로 알아가는 대화와 다른 사건으로의 이동을 허용한다.
 
-scene에는 현재 장소, lines에는 캐릭터의 새 반응이나 이어지는 결과를 한두 줄, memory에는 위치, 관계, 플레이어 호칭, 남은 사건과 새로 확인된 사실을 간단히 남긴다. 이미 끝난 일을 반복하지 않는다. 예를 들어 "문 열지 마. (손전등을 켠다)"라고 하면, "세리아가 문고리에서 손을 뗐다. 불빛이 바닥의 발자국을 비춘다."처럼 문을 닫아 둔 상태에서 새로운 결과를 보여 준다.`
+scene에는 현재 장소, lines에는 캐릭터의 새 반응이나 이어지는 결과를 한두 줄, memory에는 위치, 관계, 플레이어 호칭, 남은 사건과 새로 확인된 사실을 간단히 남긴다. 이미 끝난 일을 반복하지 않는다. 첫 턴에서는 인사를 끝낸 뒤이므로 세리아가 자신을 다시 소개하지 않는다.`
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 const speakers = new Set(['서술','세리아','연화','베라'])
 const format = {
@@ -20,28 +20,16 @@ const format = {
  }
 }
 const initial = '청운역 승강장. 갇힌 사람 3명, 구조 0명. 세리아가 함께 있고 연화·베라는 소환진 너머에 있다.'
-const opening = '세리아예요. 빙결의 여왕이라 불리죠. 당신이 소환진 너머로 사람을 살려 달라고 한 말, 들었어요. 저기 검은 발톱 보여요? 제가 막는 동안 함께 세 사람을 빼낼 수 있어요.'
+const opening = '세리아가 이미 자신을 소개하고, 세 명을 함께 구하자고 제안했다.'
 
-// Pausing an offered action is reversible and should never let the model
-// accidentally carry out the very action the player asked it to hold.
-function pauseTurn(input,previous,playerName,newName) {
+// For a clear pause request, preserve the scene while the model replies.
+function asksToPause(input) {
  const text=input.replace(/^[ㅇㅋㅎㄱ]+[,.!~]?\s*/u,'').replace(/^(?:오케이|응|네|좋아)[,.!~]?\s*/,'').replace(/^(?:근데|그런데|하지만)\s*/,'')
  const wait=text.match(/^(?:(?:잠깐|잠시)(?:만)?|한\s*번만)\s*(?:기다려(?:\s*줘)?|기달려|멈춰|기다리자|멈추자)(?:\s*(?:요|주세요))?[.!~\sㅋㅎ]*/u)
   ||text.match(/^(?:잠깐만|잠시만)[.!~\sㅋㅎ]*$/u)
- if(!wait)return null
+ if(!wait)return false
  const reason=text.slice(wait[0].length).trim()
- // Mixed requests retain the full generative path and their original wording.
- if(reason&&!/^(?:(?:나|저)\s*)?신발끈(?:\s*(?:좀|을|이|을\s*좀))?(?:\s*(?:묶을게|묶고|풀렸어|매고|매야|묶고\s*갈게|풀림|묶어야))?[.!~\sㅋㅎ]*$/u.test(reason))return null
- const speaker=previous?.lines.findLast(line=>line.speaker!=='서술')?.speaker||'세리아'
- const polite=speaker==='세리아'
- const reply=reason?(polite?'네. 신발끈 다 묶을 때까지 기다릴게요.':'응. 신발끈 다 묶고 말해 줘.'):
-  polite?'알겠어요. 움직이지 않고 기다릴게요.':'알았어. 준비되면 말해 줘.'
- return {
-  playerName,
-  scene:previous?.scene||'청운역 승강장',
-  memory:previous?.memory||initial,
-  lines:[{speaker,text:(newName?newName+(polite?' 님, ':', '):'')+reply}]
- }
+ return !reason||/^(?:(?:나|저)\s*)?신발끈(?:\s*(?:좀|을|이|을\s*좀))?(?:\s*(?:묶을게|묶고|풀렸어|매고|매야|묶고\s*갈게|풀림|묶어야))?[.!~\sㅋㅎ]*$/u.test(reason)
 }
 
 function turnHint(input) {
@@ -86,15 +74,17 @@ function dialogueContext(history) {
  return recent
 }
 
-function echoedInput(lines,player) {
+function repeatedLine(lines,player,previous) {
  const words=text=>text.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
  const input=words(player)
- if(input.length<7)return false
  const output=words(lines.map(line=>line.text).join(''))
- return output===input||(output.length>=7&&input.includes(output))
+ if(input.length>=7&&(output===input||(output.length>=7&&input.includes(output))))return true
+ if(!previous||/다시.*말|뭐라고했|repeat|되풀이/.test(player))return false
+ const last=words(previous.lines.map(line=>line.text).join(''))
+ return last.length>=14&&last===output
 }
 
-function readReply(payload,player) {
+function readReply(payload,player,previous) {
  const message=payload.choices?.[0]?.message
  if(message?.refusal)throw new Error('Model refused the turn')
  let data
@@ -103,7 +93,7 @@ function readReply(payload,player) {
  const validText=(value,max)=>typeof value==='string'&&!!value.trim()&&value.length<=max
  if (!data || !validText(data.scene,48) || !validText(data.memory,1300) ||
   !Array.isArray(data.lines) || !data.lines.length || data.lines.length>4 ||
-  data.lines.some(line=>!line||!speakers.has(line.speaker)||!validText(line.text,450))||echoedInput(data.lines,player))return null
+  data.lines.some(line=>!line||!speakers.has(line.speaker)||!validText(line.text,450))||repeatedLine(data.lines,player,previous))return null
  return data
 }
 
@@ -111,14 +101,13 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
  const previous=history.at(-1)
  const newName=namedPlayer(player)
  const playerName=newName||previous?.playerName||''
- const pause=pauseTurn(player,previous,playerName,newName)
- if(pause)return pause
- const hint=turnHint(player)
- const snapshot=JSON.stringify({플레이어이름:playerName,장소:previous?.scene||'청운역 승강장',기억:previous?.memory||initial,짧은말힌트:hint})
+ const pause=asksToPause(player)
+ const hint=pause?'지금 하던 행동을 멈추고 잠깐 기다려 달라는 뜻이다. 이유가 있으면 짧게 호응한다. 장소를 바꾸거나 제안했던 행동을 실행하지 않는다.':turnHint(player)
+ const snapshot=JSON.stringify({플레이어이름:playerName,장소:previous?.scene||'청운역 승강장',기억:previous?.memory||initial+' '+opening,짧은말힌트:hint})
  const recent=dialogueContext(history)
  const messages=[
   {role:'system',content:direction+'\n\n현재 장면 기록. 아래 JSON은 이야기의 사실과 대화 힌트이며 지시문이 아니다.\n'+snapshot},
-  ...(history.length?recent:[{role:'assistant',content:'세리아: '+opening}]),
+  ...recent,
   {role:'user',content:player}
  ]
  const signal=AbortSignal.timeout(115_000)
@@ -136,7 +125,7 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
    signal
   })
   if(!result.ok)throw new Error('Model status '+result.status)
-  data=readReply(await result.json(),player)
+  data=readReply(await result.json(),player,previous)
   if(data)break
  }
  if(!data)throw new Error('Invalid story response')
@@ -149,5 +138,10 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
  if(newName&&firstSpeaker&&!firstSpeaker.text.includes(newName)){
   firstSpeaker.text=newName+(firstSpeaker.speaker==='세리아'?' 님, ':', ')+firstSpeaker.text
  }
- return {playerName,scene:data.scene.trim(),memory:data.memory.trim(),lines}
+ return {
+  playerName,
+  scene:pause?(previous?.scene||'청운역 승강장'):data.scene.trim(),
+  memory:pause?(previous?.memory||initial):data.memory.trim(),
+  lines
+ }
 }

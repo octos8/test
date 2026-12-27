@@ -129,7 +129,13 @@ try{
  })
  assert.equal(echoes,2)
  const paused=await writeTurn({url:'https://example.invalid',model:'test'},previous,
-  'ㅇㅋ 근데 잠깐 기달려 ㅋㅋ 나 신발끈',async()=>{throw new Error('Pausing should avoid changing the scene')})
+  'ㅇㅋ 근데 잠깐 기달려 ㅋㅋ 나 신발끈',async (_,options)=>{
+  const message=JSON.parse(options.body).messages[0].content
+  assert.match(message,/잠깐 기다려 달라는 뜻/)
+  return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({
+   scene:'새 장면',memory:'새 기억',lines:[{speaker:'세리아',text:'신발끈 다 묶을 때까지 기다릴게요.'}]
+  })}}]}))
+ })
  assert.equal(paused.scene,previous[0].scene)
  assert.equal(paused.memory,previous[0].memory)
  assert.match(paused.lines[0].text,/신발끈.*기다릴게요/)
