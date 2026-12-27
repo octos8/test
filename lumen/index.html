@@ -140,22 +140,22 @@ main{padding-top:16px}.hero{min-height:365px;padding:24px;align-items:end;border
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .art{background-image:url(assets/stories.png)}
-.hero:before,.art.wolf{background-image:url(assets/kyle.png)}
+.hero:before,.art.heroines{background-image:url(assets/heroines.png)}
 .hero:before{background-size:cover;background-position:65% 45%;bottom:0}
 .hero h1{font-family:inherit;font-size:clamp(35px,3.55vw,48px);font-weight:800}
 .hero h1 em{color:#89e4ff;font-style:normal}
 .hero p{max-width:360px}
-.pic .wolf,.avatar.wolf,.banner .wolf{background-size:cover;background-position:78% 42%}
-.avatar.wolf{background-position:92% 42%}
-.banner .wolf{background-position:80% 39%}
+.pic .heroines,.avatar.heroines,.banner .heroines{background-size:cover;background-position:79% 42%}
+.avatar.heroines{background-position:83% 42%}
+.banner .heroines{background-position:100% 39%}
 .hud{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 17px;background:#121c2b;color:#9fdfff;padding:9px 7px;font-size:13px;font-weight:600;border-bottom:1px solid #79aaff25}
 .narrative{white-space:pre-line}
 .event{font-size:14px;text-align:left;border-left:2px solid #5887b8;padding:0 12px;color:#b9cce4;margin:15px 0 22px}
 .chat .head b{line-height:1.25;display:block}
 @media(max-width:760px){
-.hero:before{background-size:cover;background-position:79% 50%}
+.hero:before{background-size:auto 74%;background-position:90% top}
 .hero h1{font-size:clamp(24px,7vw,34px)}
-.hero:after{background:linear-gradient(0deg,#080f20 2%,#070d1bd9 39%,transparent 74%)}
+.hero:after{background:linear-gradient(0deg,#080f20 26%,#070d1bcb 45%,transparent 68%)}
 .hero p{font-size:13px;max-width:325px}
 .chat .head b{font-size:14px}
 .hud{font-size:12px;gap:4px 10px}
@@ -165,6 +165,21 @@ main{padding-top:16px}.hero{min-height:365px;padding:24px;align-items:end;border
 .chat .head{padding:0 8px;gap:5px}
 .chat .identity{gap:5px}
 .chat .avatar{width:30px;height:30px}
+}
+.speaker,.cast{display:flex;align-items:center;gap:9px}
+.speaker{font-size:13px;font-weight:600;color:#ccdaff;margin-top:12px}
+.art.face{flex:none;width:34px;height:34px;border-radius:50%;background-size:510% auto;box-shadow:0 0 0 1px #ffffff33}
+.face.ice{background-position:74% 27%}
+.face.blade{background-position:53% 28%}
+.face.witch{background-position:97% 21%}
+.summon{color:#91deff;text-align:center;font-size:14px;margin:22px 0;font-weight:700}
+@media(max-width:540px){
+ .hero:before{background-size:158% auto;background-position:100% top}
+ .hero:after{background:linear-gradient(0deg,#080f20 41%,transparent 72%)}
+ .hero{background:#080f20}
+ .chat .head small{font-size:11px}
+ .options:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+ .options:has(button:nth-child(4)) button{padding:7px 3px;font-size:12px}
 }
 </style>
 <body>

@@ -12,11 +12,16 @@ const app=document.querySelector('#app'),modal=document.querySelector('#modal'),
 const escapeHTML=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 let state={saved:[],chats:{}},persist=true,timer
 try{const data=localStorage.getItem('lumen.demo.v1');if(data)state=JSON.parse(data)}catch{persist=false}
+// Preserve the old edition without interpreting its choices as this story.
+if(state.chats[featured] && state.chats[featured].version!==summoner.version){
+ state.previousEdition=state.chats[featured]
+ delete state.chats[featured]
+}
 function save(){try{localStorage.setItem('lumen.demo.v1',JSON.stringify(state))}catch{persist=false}}
 function notify(msg){toast.textContent=msg;clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',1800)}
 let page=0,filter="전체",query="",current=0,scrollYBefore=0
 const tabs=["홈","탐색","내 서재"]
-const art=(i,cl='')=>`<span aria-hidden="true" class="art ${cl} ${i===featured?'wolf':i?'':'train'}" style="--x:${[0,.48,50,99.52][(i-1)%3+1]}%;--y:${i>3?99.5:50.5}%;--face:${i>3?'calc(74% - .53 * var(--bh))':'calc(41% - .21 * var(--bh))'}"></span>`
+const art=(i,cl='')=>`<span aria-hidden="true" class="art ${cl} ${i===featured?'heroines':i?'':'train'}" style="--x:${[0,.48,50,99.52][(i-1)%3+1]}%;--y:${i>3?99.5:50.5}%;--face:${i>3?'calc(74% - .53 * var(--bh))':'calc(41% - .21 * var(--bh))'}"></span>`
 function bookmark(i,cl='round'){
  const on=state.saved.includes(i)
  return `<button class="${cl} ${on?'saved':''}" aria-label="${stories[i].title} 찜${on?' 해제':'하기'}" aria-pressed="${on}" onclick="toggle(${i},this)">${svg('book')}</button>`
@@ -55,10 +60,10 @@ function catalog(){
  const filters=lib?['전체','내 대화','찜한 작품']:['전체','헌터물','로맨스','판타지','미스터리','SF','무협']
  const logs=Object.keys(state.chats).map(Number).sort((a,b)=>state.chats[b].time-state.chats[a].time)
  let list=home?[0,1,2,3,4,5,6]:lib?(filter==='내 대화'?logs:filter==='찜한 작품'?state.saved:[...new Set([...logs,...state.saved])]):[featured,...stories.map((_,i)=>i).filter(i=>i!==featured)].filter(i=>{
-  const s=stories[i];return (filter==='전체'||s.tags.includes(filter))&&[s.title,s.actor,s.hook,...s.tags].join(' ').toLowerCase().includes(query)
+  const s=stories[i];return (filter==='전체'||s.tags.includes(filter))&&[s.title,s.actor,s.hook,...(s.cast||[]).map(c=>c.role),...s.tags].join(' ').toLowerCase().includes(query)
  })
  document.querySelector('#catalog').innerHTML=`${home?`<section class="hero"><div><div class="eyebrow">${svg('spark')}신작 공개 · 헌터물</div>
- <h1>F급인 내 소환수는 <em>S급</em></h1><p>슬라임을 부르자 거대한 흑랑이 나타났다.<br>“잠깐. 네 마력이 정말 1이냐?”</p>
+ <h1>F급인 내 소환수는 <em>S급</em></h1><p>슬라임을 불렀는데 여왕님이 나왔다.<br>내 소환진에선 왜 S급 미녀만 나오는 거지?</p>
  <div class="actions"><button class="primary" onclick="details(${featured})">${svg('chat')}${startLabel(featured)}</button>${bookmark(featured)}</div></div></section>`:''}
  <div class="bar"><h2>${home?svg('spark')+'추천 스토리':lib?'내 서재':query?'검색 결과 '+list.length+'개':'스토리 탐색'}</h2>
  ${home?`<button class="subtle" onclick="go(1)">전체 보기${svg('right')}</button>`:''}</div>
@@ -70,7 +75,7 @@ function details(i){
  const s=stories[i]
  modal.innerHTML=`<div class="banner">${art(i)}<button aria-label="닫기" class="round close" onclick="modal.close()">${svg('x')}</button></div>
  <div class="sheet">${s.tags.map(t=>`<span class="tag">#${t}</span>`).join('')}<h2>${s.title}</h2><p>${s.hook}</p>
- <div class="details"><div><span>나의 역할</span>${s.role}</div><div><span>상대 인물</span>${s.actor} · ${s.job}</div><div><span>체험 분량</span>선택 ${s.steps.length}회 · 결말 ${s.ends.length}개</div></div>
+ <div class="details"><div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>체험 분량</span>선택 ${s.steps.length}회 · 결말 ${s.ends.length}개</div></div>
  <div class="actions"><button class="primary" onclick="start(${i})">${svg('chat')}${startLabel(i)}</button>${bookmark(i)}</div></div>`
  modal.setAttribute('aria-label',s.title);modal.showModal()
 }
@@ -81,7 +86,7 @@ function start(i){
  history.pushState({chat:i},'','#story-'+i)
  renderChat()
 }
-function fresh(){state.chats[current]={turn:0,history:[],time:Date.now()};save()}
+function fresh(){state.chats[current]={version:stories[current].version,turn:0,history:[],time:Date.now()};save()}
 function leave(){
  if(history.state?.chat!=null)history.back();else go(2)
 }
@@ -97,14 +102,20 @@ function restart(){
  modal.innerHTML='<div class="sheet" style="padding-top:22px"><h2>처음부터 다시 시작할까요?</h2><p>이 작품의 기존 대화와 결말은 지워져요.</p><div class="actions"><button class="secondary" onclick="modal.close()">취소</button><button class="primary" onclick="modal.close();fresh();renderChat()">다시 시작</button></div></div>'
  modal.showModal()
 }
+function choicesAt(s,t){
+ if(s.finale && t===s.steps.length-1)return s.finale
+ const [a,b,patternA,patternB]=s.steps[t]
+ return [[a,patternA],[b,patternB]]
+}
+function portrait(c){return `<i class="art heroines face ${c.portrait}" aria-hidden="true"></i>`}
 function respond(choice,raw=''){
  const log=state.chats[current],s=stories[current],t=log.turn,step=s.steps[t]
  if(!step)return
  if(choice<0){
   raw=raw.trim();if(!raw)return
-  const matches=[0,1].filter(k=>step[k]===raw||step[k+2].test(raw))
+  const matches=choicesAt(s,t).flatMap(([label,pattern],k)=>label===raw||pattern.test(raw)?[k]:[])
   if(matches.length!==1){
-   document.querySelector('#hint').textContent='어느 쪽에 가까운가요? 아래에서 선택하면 작성한 대사로 진행해요.'
+   document.querySelector('#hint').textContent='어느 선택지에 가까운가요? 아래에서 선택하면 작성한 대사로 진행해요.'
    document.querySelector('#hint').dataset.pending='1';return
   }
   choice=matches[0]
@@ -118,12 +129,16 @@ function respond(choice,raw=''){
 }
 function statusLine(s,history){
  if(!s.status)return ''
- const {mana,trust,safe}=s.status(history)
- return `<div class="hud" aria-live="polite"><span>F급 소환사</span><span>마력 ${mana}/1</span><span>신뢰 ${trust}/5</span><span>구조 ${safe?3:0}/3</span></div>`
+ const {mana,summoned,safe}=s.status(history)
+ return `<div class="hud" aria-live="polite"><span>F급 소환사</span><span>마력 ${mana}/1</span><span>소환 ${summoned}/3</span><span>구조 ${safe?3:0}/3</span></div>`
 }
 function renderChat(){
  const s=stories[current],log=state.chats[current],t=log.turn,done=t===s.steps.length
- const say=text=>`<small>${s.actor}</small><div class="bubble">${text}</div>`
+ const say=(text,speaker=0)=>{
+  const person=s.cast?.[speaker]
+  const name=person?`<div class="speaker">${portrait(person)}${person.name} · ${person.role}</div>`:`<small>${s.actor}</small>`
+  return name+`<div class="bubble">${text}</div>`
+ }
  app.innerHTML=`<div class="chat"><div class="head row"><button class="round" aria-label="뒤로" onclick="leave()">${svg('back')}</button>
  <div class="identity">${art(current,'avatar')}<div><b>${s.title}</b><small>${s.actor} · ${t}/${s.steps.length}</small></div></div>
  <button class="round" aria-label="처음부터" onclick="restart()">${svg('reset')}</button></div>
@@ -135,13 +150,17 @@ function renderChat(){
     const text=s.outcomes?s.outcomes[ending]:s.steps[j][4+choice]
     return mine+`<div class="ending"><small>결말 ${ending+1} / ${s.ends.length}</small><h2>${s.ends[ending]}</h2><p class="narrative">${text}</p></div>`
    }
+   if(s.scene){
+    const {speaker,enter,line,event}=s.scene(log.history.slice(0,j+1))
+    return mine+(enter?`<div class="summon">${enter}</div>`:'')+say(line,speaker)+`<div class="narrative event">${event}</div>`
+   }
    const reply=s.steps[j][4+choice]
-   if(s.after)return mine+say(reply)+`<div class="narrative event">${s.after(log.history.slice(0,j+1))}</div>`
+
    return mine+say(reply+'\n'+s.next[j])
  }).join('')}</section>
  <section class="chatfoot">${done?`<div class="row center" style="gap:10px"><button class="secondary" onclick="leave()">돌아가기</button><button class="primary" onclick="restart()">다른 결말 보기</button></div>`:
  `<small id="hint">키워드 기반 체험판 · 선택지를 누르거나 직접 대사를 입력하세요.</small>
- <div class="options">${s.steps[t].slice(0,2).map((str,k)=>`<button onclick="respond(${k})">${str}</button>`).join('')}</div>
+ <div class="options">${choicesAt(s,t).map(([str],k)=>`<button onclick="respond(${k})">${str}</button>`).join('')}</div>
  <form class="composer" onsubmit="event.preventDefault();respond(-1,this.elements.line.value)">
  <input id="line" name="line" aria-label="내 대사" maxlength="250" autocomplete="off" placeholder="대사 또는 행동 입력"><button class="round" aria-label="보내기">${svg('send')}</button></form>`}</section></div>`
  const area=document.querySelector('.messages');if(t)area.scrollTop=area.scrollHeight
