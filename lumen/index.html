@@ -307,9 +307,22 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
 .options.topics button:hover{background:#293950}
 .options.topics button:only-child{grid-column:1/-1}
 .novel .options.topics button:nth-child(3){grid-column:auto}
+.rescue .messages{position:relative}
+.rescue .rescue-intro{max-width:525px;text-align:left;margin:0 auto 22px;line-height:1.78}
+.rescue .rescue-turn:last-child{padding-bottom:5px}
+.rescue .messages:has(.speaker) .event{margin:15px 0 18px}
+.rescue .hud{font-size:12px;gap:3px 13px}
 .book-actions+.composer{margin-top:12px}
 .sheet p.guide{font-size:13px;line-height:1.6;margin:12px 0;color:#bbb8cd}
 .composer input::placeholder{font-size:14px}
+.composer:has(.suggest){padding-left:9px}
+.composer .suggest{background:transparent;flex:none;gap:5px;padding:0 7px;height:38px;font-size:13px;font-weight:500;color:#cbb7ee;border-radius:12px}
+.composer .suggest:hover,.composer .suggest[aria-expanded=true]{background:#3d3253;color:#e8d9ff}
+.composer .suggest svg{fill:currentColor;stroke:none;width:16px;height:16px}
+#suggestions[hidden]{display:none}
+#suggestions{max-height:36dvh;overflow:auto}
+@media(max-width:460px){.composer input::placeholder{font-size:13px}.composer{gap:5px}.composer .suggest{padding:0 4px}}
+@media(max-width:370px){.composer .suggest span{display:none}.composer .suggest{width:36px}}
 @media(max-width:360px){.composer input::placeholder{font-size:13px}}
 @media(max-height:520px){.chatfoot{padding-block:4px}.chat .head{height:52px}.chatfoot .options{margin-block:3px}.chatfoot .promptbar{min-height:24px}.chatfoot .promptbar button{min-height:24px}}
 .after{text-align:center;border-top:1px solid var(--edge);padding:24px 0 0;margin-top:20px}
@@ -329,9 +342,10 @@ dialog:has(.viewer){width:fit-content;overflow:visible;border-radius:16px;backgr
 <script src="scenes.js?v=long1"></script>
 <script src="episodes.js?v=novel1"></script>
 <script src="dialogues.js?v=novel1"></script>
-<script src="talk.js?v=reply1"></script>
-<script src="voices.js?v=reply1"></script>
-<script src="chat.js?v=reply1"></script>
-<script src="app.js?v=reply1"></script>
+<script src="talk.js?v=turn1"></script>
+<script src="voices.js?v=turn1"></script>
+<script src="chat.js?v=turn1"></script>
+<script src="rescue.js?v=turn1"></script>
+<script src="app.js?v=turn1"></script>
 </body>
 </html>

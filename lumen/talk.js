@@ -37,13 +37,27 @@ function refreshDialogue(){
  save()
  renderChat()
 }
+function toggleSuggestions(open){
+ const panel=document.getElementById('suggestions')
+ if(!panel)return
+ const area=app.querySelector('.messages')
+ const end=area.scrollHeight-area.scrollTop-area.clientHeight<8
+ const visible=open??panel.hidden
+ panel.hidden=!visible
+ const button=app.querySelector('.suggest')
+ button.setAttribute('aria-expanded',String(visible))
+ button.querySelector('span').textContent=visible?'접기':'추천'
+ if(end)area.scrollTop=area.scrollHeight
+}
 function switchMode(){
  const log=state.chats[current]
  const text=document.querySelector('#line')?.value
+ const expanded=!!document.querySelector('#suggestions:not([hidden])')
  if(log.turn===lengthOf(current))log.extraOpen=!log.extraOpen
  else if(log.turn===log.focus)delete log.focus
  else log.focus=log.turn
  refreshDialogue()
+ if(expanded&&log.turn!==lengthOf(current))toggleSuggestions(true)
  if(log.focus===log.turn&&log.talks?.[log.turn]?.length)showPlot()
  if(log.extraOpen&&!conversationAt(current,log).available.length&&log.talks?.[log.turn]?.at(-1)?.index!=null)readFrom(5)
  if(text&&document.querySelector('#line')){
@@ -75,12 +89,12 @@ function playedLines(id,log,turn,say){
 }
 function promptHeader(info){
  const remaining=(info.scene?.length||0)-info.authored.length
- const text=info.extra?'외전':info.active?'추천 대화':'이야기 선택'
+ const text=info.extra?'외전 대사':info.active?'이런 말은 어때요?':'본편 대사'
  let action=''
  if(info.extra)action='<button onclick="switchMode()">결말로 돌아가기</button>'
- else if(remaining>0)action=`<button onclick="switchMode()">${info.active?'본편 선택지 보기':'더 대화하기 ('+remaining+')'} ${svg('right')}</button>`
+ else if(remaining>0)action=`<button onclick="switchMode()">${info.active?'본편 대사 보기':'다른 대사 보기'} ${svg('right')}</button>`
  else if(info.past.length&&!info.extra)action='<button onclick="showPlot()">직전 장면 보기</button>'
- return `<div class="promptbar"><span>${text}${info.active?' · '+remaining+'개 남음':''}</span>${action}</div>
+ return `<div class="promptbar"><span>${text}</span>${action}</div>
 `
 }
 function showPlot(){

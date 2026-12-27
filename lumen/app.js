@@ -17,8 +17,12 @@ let state={saved:[],chats:{}},persist=true,timer
 try{const data=localStorage.getItem('lumen.demo.v1');if(data)state=JSON.parse(data)}catch{persist=false}
 // Preserve the old edition without interpreting its choices as this story.
 if(state.chats[featured] && state.chats[featured].version!==summoner.version){
- state.previousEdition=state.chats[featured]
+ state.previousEdition??=state.chats[featured]
  delete state.chats[featured]
+}
+if(state.chats[featured]&&!state.rescue){
+ state.rescue=newRescue()
+ state.rescue.time=state.chats[featured].time
 }
 function save(){try{localStorage.setItem('lumen.demo.v1',JSON.stringify(state))}catch{persist=false}}
 function notify(msg){toast.textContent=msg;clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',1800)}
@@ -69,7 +73,7 @@ function searchFor(v){
 }
 function card(i){
  const s=stories[i],log=state.chats[i]
- const subtitle=page===2&&log?progressLabel(i,log):s.tags.slice(s.webnovel?1:0,s.webnovel?3:2).map(tag=>'#'+tag).join('　')
+ const subtitle=page===2&&i===featured&&state.rescue?(state.rescue.turns.length+'턴 · '+state.rescue.world.place):page===2&&log?progressLabel(i,log):s.tags.slice(s.webnovel?1:0,s.webnovel?3:2).map(tag=>'#'+tag).join('　')
  return `<article><button class="work" onclick="details(${i})"><span class="pic">${art(i)}</span>
  ${s.webnovel?`<span class="source">${s.tags[0]} · ${s.actor}</span>`:s.original?`<span class="source">${s.original}</span>`:''}<strong>${s.title}</strong>
  ${page===3?`<span class="synopsis">${s.hook}</span>`:`<span class="tags">${subtitle}</span>`}</button>${bookmark(i,'overlay')}</article>`
@@ -81,6 +85,7 @@ function shelf(){
  return heading+`<section class="books" aria-label="한국 판타지 웹소설">${bookIds.map(card).join('')}</section>`
 }
 const startLabel=i=>{
+ if(i===featured)return state.rescue?.turns.length?'대화 이어가기':'스토리 시작'
  const log=state.chats[i]
  if(!log)return '스토리 시작'
  if(log.turn===lengthOf(i)){
@@ -99,12 +104,12 @@ function catalog(){
   document.querySelector('#catalog').innerHTML=shelf()+footer
   return
  }
- const logs=Object.keys(state.chats).map(Number).sort((a,b)=>state.chats[b].time-state.chats[a].time)
+ const logs=[...new Set([...Object.keys(state.chats).map(Number),...(state.rescue?[featured]:[])])].sort((a,b)=>(b===featured?state.rescue?.time:state.chats[b].time)-(a===featured?state.rescue?.time:state.chats[a].time))
  let list=home?[0,1,2,3,4,5,6]:lib?(filter==='내 대화'?logs:filter==='찜한 작품'?state.saved:[...new Set([...logs,...state.saved])]):[featured,...stories.map((_,i)=>i).filter(i=>i!==featured&&!stories[i].original)].filter(i=>{
   const s=stories[i];return (filter==='전체'||s.tags.includes(filter))&&[s.title,s.actor,s.hook,s.original,s.author,s.role,...(s.cast||[]).map(c=>c.role),...s.tags].join(' ').toLowerCase().includes(query)
  })
- document.querySelector('#catalog').innerHTML=`${home?`<section class="hero"><div class="hero-copy"><div class="eyebrow">${svg('spark')}헌터물 · 전 4화 + 외전</div>
- <h1>F급인 내 소환수는 <em>S급</em></h1><p>슬라임을 불렀는데 여왕님이 나왔다.<br>내 소환진에선 왜 S급 미녀만 나오는 거지?</p>
+ document.querySelector('#catalog').innerHTML=`${home?`<section class="hero"><div class="hero-copy"><div class="eyebrow">${svg('spark')}헌터물 · 자유 진행</div>
+ <h1>F급인 내 소환수는 <em>S급</em></h1><p>게이트가 열린 지하철역에 승객 세 명이 갇혔다.<br>내 소환에 S급 빙결의 여왕이 응답했다.</p>
  <div class="actions"><button class="primary" onclick="details(${featured})">${svg('chat')}${startLabel(featured)}</button>${bookmark(featured)}</div></div></section>${shelf()}`:''}
  <div class="bar"><h2>${home?svg('spark')+'추천 스토리':lib?'내 서재':query?'검색 결과 '+list.length+'개':'스토리 탐색'}</h2>
  ${home?`<button class="subtle" onclick="go(1)">전체 보기${svg('right')}</button>`:''}</div>
@@ -113,29 +118,33 @@ function catalog(){
  ${footer}`
 }
 function details(i){
+ if(i===featured){rescueDetails();return}
  const s=stories[i]
  modal.innerHTML=`<div class="banner ${s.cast?'together':''}">${art(i)}<button aria-label="닫기" class="round close" onclick="modal.close()">${svg('x')}</button></div>
  <div class="sheet">${s.tags.map(t=>`<span class="tag">#${t}</span>`).join('')}<h2>${s.title}</h2><p>${s.hook}</p>
- <div class="details">${s.original?`<div class="byline"><span>원작</span>${s.author} 《${s.original}》 (${s.year})</div>`:''}<div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>작품 분량</span>${seasons[i]?'4화 + 외전 · 자유 대화':'선택 '+lengthOf(i)+'회'} · 결말 3개</div></div><p class="guide">말을 직접 입력하면 인물이 반응해요. 선택지를 누르거나 같은 뜻의 행동을 입력하면 이야기가 진행돼요.</p>${chapterInfo(i)}${album(i)}
+ <div class="details">${s.original?`<div class="byline"><span>원작</span>${s.author} 《${s.original}》 (${s.year})</div>`:''}<div><span>나의 역할</span>${s.role}</div>${s.cast?s.cast.map(c=>`<div class="cast">${portrait(c)} ${c.name} · ${c.age}세 · S급 ${c.role}</div>`).join(''):`<div><span>상대 인물</span>${s.actor} · ${s.job}</div>`}<div><span>작품 분량</span>${seasons[i]?'4화 + 외전 · 자유 대화':'선택 '+lengthOf(i)+'회'} · 결말 3개</div></div><p class="guide">마음대로 말하고 행동해 보세요. “다음”이라고 보내면 이야기가 한 장면 더 이어져요.</p>${chapterInfo(i)}${album(i)}
  <div class="actions"><button class="primary" onclick="start(${i})">${svg('chat')}${startLabel(i)}</button>${bookmark(i)}</div></div>`
  modal.setAttribute('aria-label',s.title);modal.showModal()
 }
 modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}}
 function start(i){
  current=i;scrollYBefore=window.scrollY;modal.close();toast.textContent=''
- if(!state.chats[i])fresh()
+ if(i===featured){
+  if(!state.rescue)fresh()
+ }else if(!state.chats[i])fresh()
  history.pushState({chat:i,page},'','#story-'+i)
  renderChat()
+ if(i===featured)return
  const info=conversationAt(i,state.chats[i])
  if(info.extra&&info.open&&!info.available.length&&info.past.at(-1)?.index!=null)readFrom(5)
 }
-function fresh(){state.chats[current]={version:stories[current].version,turn:0,history:[],time:Date.now()};save()}
+function fresh(){if(current===featured){state.rescue=newRescue();state.rescue.time=Date.now();save();return}state.chats[current]={version:stories[current].version,turn:0,history:[],time:Date.now()};save()}
 function leave(){
  if(history.state?.chat!=null)history.back();else go(2)
 }
 window.onpopstate=e=>{
  if(modal.open)modal.close()
- if(e.state?.chat!=null&&state.chats[e.state.chat]){current=e.state.chat;renderChat();return}
+ if(e.state?.chat!=null&&(state.chats[e.state.chat]||e.state.chat===featured&&state.rescue)){current=e.state.chat;renderChat();return}
  if(isShelfLink()||linkedBook()){
   openShelfLink()
   return
@@ -150,6 +159,16 @@ function restart(){
  modal.showModal()
 }
 function rewind(confirmed=false,changePlot=false){
+ if(current===featured){
+  const session=state.rescue
+  const last=session.turns.pop()
+  if(!last)return
+  session.world=last.before
+  session.time=Date.now()
+  save()
+  renderRescue()
+  return
+ }
  const entry=state.chats[current]
  const info=conversationAt(current,entry)
  if(info.past.length&&!changePlot){
@@ -195,15 +214,31 @@ function choicesAt(s,t){
  return [[a,patternA],[b,patternB]]
 }
 function portrait(c){return `<i class="art face" aria-hidden="true" style="${tileStyle(3+summoner.cast.indexOf(c),3,3)}"></i>`}
+function sendLine(form){
+ const raw=form.elements.line.value
+ if(!raw.trim())return
+ if(current===featured)sendRescue(raw)
+ else respond(-1,raw)
+ const input=document.querySelector('#line')
+ input?.focus({preventScroll:true})
+}
 function respond(choice,raw=''){
  const log=state.chats[current],s=stories[current],t=log.turn
  const info=conversationAt(current,log)
  const plot=info.extra||info.pause?[]:choicesAt(s,t)
  let options=info.active?talkOptions(info):plot
+ let auto=false
  if(choice<0){
   raw=raw.trim().slice(0,250)
   if(!raw)return
-  const match=scriptedMatch(current,log,raw,info,plot)
+  const next=continueRequest(raw)
+  if(next&&info.pause){startNext();return}
+  if((next||/^외전(시작|보자|읽기|읽자|갈래)?$/.test(folded(raw)))&&info.extra&&!info.open&&info.scene){
+   switchMode()
+   return
+  }
+  const match=next&&plot.length?{topic:false,choice:0,auto:true}:
+   next&&info.extra&&info.active?{topic:true,choice:0}:scriptedMatch(current,log,raw,info,plot)
   if(!match){
    const line=answerFor(current,log,raw,plot)
    if(info.pause)(log.interlude??=[]).push(line)
@@ -214,9 +249,9 @@ function respond(choice,raw=''){
     lines.push(line)
    }
    refreshDialogue()
-   document.querySelector('#line').focus({preventScroll:true})
    return
   }
+  auto=!!match.auto
   info.active=match.topic
   options=match.topic?talkOptions(info):plot
   choice=match.choice
@@ -228,7 +263,7 @@ function respond(choice,raw=''){
   return
  }
  delete log.focus
- log.history.push({user:raw||options[choice][0],choice})
+ log.history.push({user:raw||options[choice][0],choice,...(auto?{action:options[choice][0]}:{})})
  log.turn++
  if(seasons[current]&&log.turn===lengthOf(current))collectEnding(current,choice)
  if(log.turn===s.steps.length)log.end=s.ending?s.ending(log.history):choice
@@ -240,12 +275,14 @@ function statusLine(s,history){
  return `<div class="hud" aria-live="polite"><span>F급 소환사</span><span>마력 ${mana}/1</span><span>소환 ${summoned}/3</span><span>구조 ${safe?3:0}/3</span></div>`
 }
 function renderChat(){
+ if(current===featured){renderRescue();return}
  const s=stories[current],log=state.chats[current],t=log.turn
  const arc=seasons[current],total=lengthOf(current),done=t===total
  const pause=arc&&t===s.steps.length&&!log.continued
  const offset=t-s.steps.length
  const nextChapter=arc&&log.continued&&!done&&offset%4===0
  const info=conversationAt(current,log)
+ const atBreak=(done||pause)&&!info.active
  const chapterNo=episodeAt(current,log)
  const counter=info.extra&&info.open?'외전 · 못다 한 이야기':arc?chapterNo+'화 · '+[arc.title,...arc.chapters.map(c=>c.name)][chapterNo-1]:s.actor+' · '+t+'/'+total
  const book=!!s.unlock
@@ -259,8 +296,9 @@ function renderChat(){
  ${(!done&&!pause)||info.past.length?`<button class="round" aria-label="이전 선택 취소" title="이전 선택 취소" onclick="rewind()" ${t||info.past.length?'':'disabled'}>${svg('undo')}</button>`:''}
  <button class="round" aria-label="처음부터" onclick="restart()">${svg('reset')}</button></div>
  ${log.continued?'':statusLine(s,log.history)}<section class="messages" aria-label="대화 내용">${s.cast||book?'':`<div class="banner scene">${art(current)}</div>`}<div class="narrative">${s.opening}</div><div class="beat">${say(s.first,0,chatScene(current,0))}</div>
- ${log.history.map(({user,choice},j)=>{
-   const mine=playedLines(current,log,j,say)+`<div class="bubble mine">${escapeHTML(user)}</div>`
+ ${log.history.map(({user,choice,action},j)=>{
+   const mine=playedLines(current,log,j,say)+`<div class="bubble mine">${escapeHTML(user)}</div>`+
+    (action?`<p class="narrative">${escapeHTML(action)}</p>`:'')
    if(j>=s.steps.length)return seasonTurn(current,log,j,mine,say)
    const answer=book?bookOptions(s,log.history.slice(0,j))[choice][2]:null
    if(j===s.steps.length-1){
@@ -271,21 +309,24 @@ function renderChat(){
    }
    if(book)return mine+'<div class="beat">'+say(answer,0,chatScene(current,j+1,choice))+'</div>'
    if(s.scene){
-    const {speaker,enter,line,event}=s.scene(log.history.slice(0,j+1))
+    const beat=s.scene(log.history.slice(0,j+1))
+    const {speaker,enter,event}=beat
+    const line=j===0&&choice===0&&!action?firstSummonLine(user,beat.line):beat.line
     return mine+'<div class="beat">'+(enter?`<div class="summon">${enter}</div>`:'')+say(line,speaker,chatScene(current,j+1,choice,speaker))+`<div class="narrative event">${event}</div></div>`
    }
    const reply=s.steps[j][4+choice]
 
    return mine+'<div class="beat">'+say(reply+'\n'+s.next[j],0,chatScene(current,j+1,choice))+'</div>'
  }).join('')}${nextChapter?chapterStart(current,log,t):''}${playedLines(current,log,t,say)}</section>
- <section class="chatfoot">${(done||pause)&&!info.active?finishedButtons(log,info,pause):
- `${promptHeader(info)}
+ <section class="chatfoot">${atBreak?finishedButtons(log,info,pause):
+ `<div id="suggestions" hidden>${promptHeader(info)}
  <div class="options ${info.active?'topics':''}">${(info.active?talkOptions(info):choicesAt(s,t)).map(([str],k)=>{
    const bonus=!info.active&&k===2&&(book||offset>=0)
    return `<button class="${bonus?'gold':''}" onclick="respond(${k})">${bonus?svg('spark'):''}${str}</button>`
- }).join('')}</div>`}
- <form class="composer" onsubmit="event.preventDefault();respond(-1,this.elements.line.value)">
- <input id="line" name="line" aria-label="내 대사" maxlength="250" autocomplete="off" placeholder="직접 말하거나 행동을 적어 보세요"><button class="round" aria-label="보내기">${svg('send')}</button></form></section></div>`
+ }).join('')}</div></div>`}
+ <form class="composer" onsubmit="event.preventDefault();sendLine(this)">
+ ${atBreak?'':`<button type="button" class="suggest" aria-controls="suggestions" aria-expanded="false" aria-label="대사 추천" title="대사 추천" onclick="toggleSuggestions()">${svg('spark')}<span>추천</span></button>`}
+ <input id="line" name="line" aria-label="내 대사" maxlength="250" autocomplete="off" enterkeyhint="send" placeholder="말이나 행동을 입력하세요"><button class="round" aria-label="보내기">${svg('send')}</button></form></section></div>`
  const area=document.querySelector('.messages')
  if(info.extra&&info.open&&!info.past.length){
   area.scrollTop=area.scrollHeight
@@ -298,7 +339,7 @@ function renderChat(){
   area.scrollTop=info.past.length?area.scrollHeight:Math.min(area.scrollHeight-area.clientHeight,top+mine.offsetHeight+4)
  }
 }
-if(history.state?.chat!=null&&state.chats[history.state.chat]){
+if(history.state?.chat!=null&&(state.chats[history.state.chat]||history.state.chat===featured&&state.rescue)){
  current=history.state.chat
  page=history.state.page??0
  renderChat()
@@ -316,4 +357,59 @@ function openShelfLink(){
  const direct=linkedBook()
  go(direct===summoner?0:direct||isShelfLink()?3:0)
  if(direct)details(stories.indexOf(direct))
+}
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&document.querySelector('#suggestions:not([hidden])')){
+  toggleSuggestions(false)
+  document.querySelector('.suggest')?.focus()
+ }
+})
+
+function rescueDetails(){
+ modal.innerHTML=`<div class="banner together">${art(featured)}<button aria-label="닫기" class="round close" onclick="modal.close()">${svg('x')}</button></div>
+ <div class="sheet"><span class="tag">#헌터물</span><span class="tag">#자유진행</span><h2>${summoner.title}</h2>
+ <p>${rescueHook}</p><div class="details"><div><span>내 역할</span>마력이 1인 F급 소환사</div><div><span>첫 목표</span>청운역에서 갇힌 승객 세 명 구조</div>
+ ${summoner.cast.map(person=>`<div class="cast">${portrait(person)} ${person.name} · S급 ${person.role}</div>`).join('')}</div>
+ <div class="actions"><button class="primary" onclick="start(${featured})">${svg('chat')}${startLabel(featured)}</button>${bookmark(featured)}</div></div>`
+ modal.setAttribute('aria-label',summoner.title)
+ modal.showModal()
+}
+function sendRescue(raw){
+ const user=raw.trim().slice(0,250)
+ if(!user)return
+ const session=state.rescue
+ const before=session.world
+ const {world,lines}=rescueTurn(before,user)
+ session.world=world
+ session.turns.push({user,lines,before})
+ session.time=Date.now()
+ save()
+ renderRescue()
+}
+function renderRescue(){
+ const session=state.rescue
+ const world=session.world
+ const incident=rescueMissions[world.mission%rescueMissions.length]
+ const bubble=(line,who,artFrame)=>{
+  const person=summoner.cast[who]
+  if(!person)return `${sceneMarkup(artFrame)}<p class="narrative event">${escapeHTML(line)}</p>`
+  return `<div class="speaker">${portrait(person)}${person.name} · ${person.role}</div>${sceneMarkup(artFrame)}<div class="bubble">${escapeHTML(line)}</div>`
+ }
+ const transcript=session.turns.map(({user,lines})=>
+  `<div class="rescue-turn"><div class="bubble mine">${escapeHTML(user)}</div>${lines.map(({line,who,art})=>bubble(line,who,art)).join('')}</div>`
+ ).join('')
+ const status=[world.mission===0&&world.place==='승강장'?'청운역 승강장':world.place,'구조 '+world.saved.length+'/'+incident.count,world.sealed?'게이트 폐쇄':'게이트 개방']
+ if(world.route)status.push('대피로 확보')
+ app.innerHTML=`<div class="chat rescue"><div class="head row"><button class="round" aria-label="뒤로" onclick="leave()">${svg('back')}</button>
+ <div class="identity">${art(featured,'avatar')}<div><b>${summoner.title}</b><small>${session.turns.length?`${session.turns.length}턴 · `:""}${incident.place}</small></div></div>
+ <button class="round" aria-label="마지막 턴 되돌리기" title="마지막 턴 되돌리기" onclick="rewind()" ${session.turns.length?'':'disabled'}>${svg('undo')}</button>
+ <button class="round" aria-label="처음부터" onclick="restart()">${svg('reset')}</button></div>
+ <div class="hud" aria-label="현장 상황">${status.map(label=>`<span>${label}</span>`).join('')}</div>
+ <section class="messages" role="log" aria-label="대화 내용"><div class="narrative rescue-intro">${rescueIntro}</div>${bubble(rescueFirst,0,['cast',0])}${transcript}</section>
+ <section class="chatfoot"><form class="composer" onsubmit="event.preventDefault();sendLine(this)"><input id="line" name="line" aria-label="내 대사나 행동" maxlength="250" autocomplete="off" enterkeyhint="send" placeholder="대사나 행동을 입력하세요"><button class="round" aria-label="보내기">${svg('send')}</button></form></section></div>`
+ const area=app.querySelector('.messages')
+ if(session.turns.length){
+  const last=area.querySelector('.rescue-turn:last-child')
+  area.scrollTop=Math.min(last.offsetTop,area.scrollHeight-area.clientHeight)
+ }
 }
