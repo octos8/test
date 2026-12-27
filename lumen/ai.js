@@ -100,7 +100,7 @@ function drawAi(notice=''){
  <section class="chatfoot">
  <p class="ai-notice" role="status">${escapeHTML(notice || (aiCredits===0?'크레딧을 충전하면 이 장면에서 이어갈 수 있어요.':''))}</p>
  <form class="composer" onsubmit="sendAi(event)">
- <input id="ai-line" name="line" maxlength="250" autocomplete="off" enterkeyhint="send" aria-label="내 대사나 행동" placeholder="대사나 행동을 입력하세요" value="${escapeHTML(aiDraft?.player||'')}" ${aiBusy||!aiCredits?'disabled':''}>
+ <input id="ai-line" name="line" maxlength="500" autocomplete="off" enterkeyhint="send" aria-label="내 대사나 행동" placeholder="대사나 행동을 입력하세요" value="${escapeHTML(aiDraft?.player||'')}" ${aiBusy||!aiCredits?'disabled':''}>
  <button class="round" aria-label="보내기" ${aiBusy||!aiCredits?'disabled':''}>${svg('send')}</button>
  </form>
  ${!aiCredits?'<button class="subtle ai-refresh" onclick="refreshAiBalance()">잔액 새로고침</button>':''}</section></div>`

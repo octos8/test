@@ -70,18 +70,56 @@ try{
  const provider=async (url,{body})=>{
   const data=JSON.parse(body)
   assert.equal(data.response_format.type,'json_schema')
-  assert.match(data.messages[1].content,/이전장면의상태/)
+  assert.match(data.messages[0].content,/현재 장면 기록/)
   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({scene:'지상',memory:'기억',lines:[{speaker:'서술',text:'바람이 분다.'}]})}}]}))
  }
  const named=await writeTurn({url:'https://example.invalid',model:'test'},[],'제 이름은 하늘이에요.',provider)
  assert.equal(named.scene,'지상')
  assert.equal(named.playerName,'하늘')
  const retained=await writeTurn({url:'https://example.invalid',model:'test'},[{player:'제 이름은 하늘이에요.',...named}],'출구를 둘러본다.',async (url,options)=>{
-  const prompt=JSON.parse(JSON.parse(options.body).messages[1].content)
+  const lines=JSON.parse(options.body).messages[0].content.split('\n')
+  const prompt=JSON.parse(lines.at(-1))
   assert.equal(prompt.플레이어이름,'하늘')
   return provider(url,options)
  })
  assert.equal(retained.playerName,'하늘')
+ const previous=[{
+  player:'세리아, 선로도 막을 수 있어요?',
+  scene:'청운역',
+  memory:'세리아와 청운역 승강장에 있다.',
+  lines:[{speaker:'세리아',text:'선로를 통째로 얼릴까요?'}]
+ }]
+ for (const [input,hint] of [
+  ['ㄴㄴ','거절'],
+  ['ㄴㄴ, 왼쪽만 막아줘 (무전기를 든다)','거절'],
+  ['ㅇㅋ','동의'],
+  ['ㅇㅋ 근데 잠깐 기달려','동의'],
+  ['ㄹㅇ?','정말'],
+  ['👋','인사'],
+  ['왼쪽만 막아주고 (무전기를 든다)',''],
+  ['그거 영어로도 얘기해줄수있어?',''],
+ ]) {
+  const check=async (url,options)=>{
+   const request=JSON.parse(options.body)
+   const [system,oldPlayer,oldReply,current]=request.messages
+   const snapshot=JSON.parse(system.content.split('\n').at(-1))
+   assert(snapshot.짧은말힌트.includes(hint))
+   assert.equal(snapshot.장소,'청운역')
+   assert.deepEqual(oldPlayer,{role:'user',content:previous[0].player})
+   assert.deepEqual(oldReply,{role:'assistant',content:'세리아: 선로를 통째로 얼릴까요?'})
+   assert.deepEqual(current,{role:'user',content:input})
+   return provider(url,options)
+  }
+  await writeTurn({url:'https://example.invalid',model:'test'},previous,input,check)
+ }
+ let attempts=0
+ await writeTurn({url:'https://example.invalid',model:'test'},[],'ㅎㅇ',async (url,options)=>{
+  attempts++
+  if(attempts===1)return new Response(JSON.stringify({choices:[{message:{content:'{"lines":[]}'}}]}))
+  return provider(url,options)
+ })
+ assert.equal(attempts,2)
+
  await assert.rejects(writeTurn({url:'https://example.invalid',model:'test'},[],'시험',async()=>new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}))))
  console.log('AI response contract, credit accounting, duplicate requests, error recovery, session isolation and refill passed')
 }finally{

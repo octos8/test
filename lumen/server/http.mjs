@@ -44,7 +44,7 @@ export function createApp({store,config,generate=writeTurn}) {
      const body = await readJSON(req)
      const player = typeof body?.player === 'string' ? body.player.trim() : ''
      const nonce = body?.nonce
-     if (!player || player.length > 250 || typeof nonce !== 'string' || !requestPattern.test(nonce)) throw new GameError(400,'대사는 250자 이내로 입력해 주세요.')
+     if (!player || player.length > 500 || typeof nonce !== 'string' || !requestPattern.test(nonce)) throw new GameError(400,'대사는 500자 이내로 입력해 주세요.')
      const pending = store.reserve(playerAccount.id,nonce,player)
      if (pending.completed) return json(res,200,{turn:publicTurn(pending.completed),credits:pending.credits})
      try {
