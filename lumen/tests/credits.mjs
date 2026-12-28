@@ -22,7 +22,8 @@ const generate = (_,history,player) => {
  if (player === '실패') throw new Error('private upstream details')
  return {scene:'대합실',memory:'두 턴 완료',lines:[{speaker:'세리아',text:'승객에게 이야기를 들어 볼까요?'}]}
 }
-const app=createApp({store,config:{model:'test'},generate})
+const webOrigin='https://octos8.github.io'
+const app=createApp({store,config:{model:'test'},generate,webOrigin})
 app.listen(0,'127.0.0.1')
 await once(app,'listening')
 const origin='http://127.0.0.1:'+app.address().port+'/lumen/'
@@ -34,6 +35,28 @@ const request=async (name,body,access=code)=>{
  return [response.status,await response.json()]
 }
 try{
+ assert.throws(()=>createApp({store,webOrigin:'https://octos8.github.io/test/'}),/LUMEN_WEB_ORIGIN/)
+ const preflight=(source,name,method)=>fetch(origin+'api/'+name,{
+  method:'OPTIONS',headers:{Origin:source,'Access-Control-Request-Method':method,'Access-Control-Request-Headers':'authorization, content-type'}
+ })
+ const approved=await preflight(webOrigin,'turn','POST')
+ assert.equal(approved.status,204)
+ assert.equal(approved.headers.get('Access-Control-Allow-Origin'),webOrigin)
+ assert.equal(approved.headers.get('Access-Control-Allow-Headers'),'Authorization, Content-Type')
+ assert.equal(approved.headers.get('Access-Control-Allow-Methods'),'POST')
+ assert.equal(approved.headers.get('Vary'),'Origin')
+ assert.equal((await preflight(webOrigin,'story','GET')).status,204)
+ assert.equal((await preflight(webOrigin,'turn','GET')).status,405)
+ const denied=await preflight('https://example.invalid','turn','POST')
+ assert.equal(denied.status,403)
+ assert.equal(denied.headers.get('Access-Control-Allow-Origin'),null)
+ const unreadable=await fetch(origin+'api/story',{headers:{Origin:webOrigin}})
+ assert.equal(unreadable.status,401)
+ assert.equal(unreadable.headers.get('Access-Control-Allow-Origin'),webOrigin)
+ const crossOrigin=await fetch(origin+'api/story',{headers:{Origin:webOrigin,Authorization:'Bearer '+code}})
+ assert.equal(crossOrigin.status,200)
+ assert.equal(crossOrigin.headers.get('Access-Control-Allow-Origin'),webOrigin)
+ assert.equal((await crossOrigin.json()).credits,2)
  assert.match(await (await fetch(origin)).text(),/<meta name="lumen-ai" content="available">/)
  assert.equal((await fetch(origin+'rescue-leads.js')).status,200)
  assert.equal((await fetch(origin+'server/index.mjs')).status,404)

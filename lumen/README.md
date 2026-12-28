@@ -107,7 +107,7 @@ node lumen/tests/rescue.js
 
 AI 모드에서는 매 턴 입력한 대사와 행동을 바탕으로 새 장면을 만듭니다. 한국어 초성, 구어체, 오타, 괄호 속 행동을 직전 장면과 함께 해석합니다. 뜻이 애매한 경우 캐릭터가 대화 중에 확인합니다. 서버는 직전 장면의 누적 요약과 최근 대화 최대 8개를 모델에 보냅니다. 전체 대화는 SQLite에 보관하며, 화면에서 이전 기록을 더 불러올 수 있습니다. 한 턴이 완성돼 저장될 때 1크레딧을 차감합니다. 잔액을 채우고 같은 플레이 코드를 사용하면 이어 읽을 수 있습니다.
 
-GitHub Pages의 플레이 주소에서는 서버가 필요한 이 기능을 표시하지 않습니다. 아래 서버로 열고 모델을 연결하면 소환사 편의 **AI 스토리 이어쓰기**가 나타납니다. AI 대화는 정적 버전의 대화와 별도로 저장됩니다.
+아래 서버로 열고 모델을 연결하면 소환사 편의 **AI 스토리 이어쓰기**가 나타납니다. GitHub Pages에서도 공개 AI 서버를 연결하면 같은 메뉴를 사용할 수 있습니다. AI 대화는 무료 스토리와 따로 저장됩니다.
 
 Node.js 24 이상에서 저장소 루트를 기준으로 실행합니다. `OPENAI_API_KEY`는 서버 환경변수로 설정합니다. 다른 모델 서버를 쓰려면 `LUMEN_MODEL_URL`에 OpenAI 호환 Chat Completions 주소를, `LUMEN_MODEL`에 모델 이름을 넣으세요. 인증이 필요한 호환 서버에는 `LUMEN_MODEL_KEY`를 사용할 수 있습니다. 모델은 구조화된 JSON 응답 형식(`json_schema`)을 지원해야 합니다. 호환 서버가 지원하는 모델에서 생각 출력을 끄려면 `LUMEN_NO_THINKING=1`을 설정합니다.
 
@@ -119,6 +119,12 @@ node lumen/server/index.mjs
 첫 명령에서 출력된 플레이 코드를 보관하고, [로컬 서버](http://127.0.0.1:8787/lumen/#ai-summoner)에서 입력합니다. 크레딧은 운영자가 `node lumen/server/index.mjs top-up 30` 실행 후 표준 입력에 플레이 코드를 넣어 충전합니다. 실제 결제는 연결되어 있지 않습니다.
 
 공개 운영 시에는 서버에 HTTPS를 적용하고, `LUMEN_DB` 경로를 영속 디스크에 설정한 뒤 데이터베이스를 백업하세요. 기본 수신 주소는 `127.0.0.1`이고 호스팅 환경에서는 `LUMEN_HOST`와 `PORT`로 조정할 수 있습니다. API 키와 플레이 코드는 저장소에 커밋하지 않습니다. AI에 보내는 대화와 요약은 서버에서 설정한 모델 제공자가 처리합니다.
+
+### 기존 GitHub Pages 주소에 AI 연결
+
+1. HTTPS와 영속 디스크를 제공하는 Node.js 24 이상 호스팅에서 저장소 루트의 `node lumen/server/index.mjs`를 실행합니다. 호스팅 비밀 설정에 `OPENAI_API_KEY` 또는 호환 모델 설정을 추가하고, `LUMEN_HOST=0.0.0.0`, `LUMEN_DB=<영속 디스크 경로>/credits.sqlite`, `LUMEN_WEB_ORIGIN=https://octos8.github.io`를 지정합니다. `LUMEN_WEB_ORIGIN`에는 `/test/lumen/` 같은 경로를 붙이지 않습니다.
+2. 호스팅 주소 뒤에 `/lumen/#ai-summoner`를 붙여 AI 모드를 확인합니다. 같은 호스트에서 같은 DB 설정으로 `node lumen/server/index.mjs issue 30`을 실행해 플레이 코드를 발급합니다. 기존 AI 코드와 대화를 옮길 때는 SQLite 백업을 영속 디스크에 복원한 뒤 그 파일을 `LUMEN_DB`로 지정합니다.
+3. `lumen/index.html`의 `lumen-ai-api` 메타 태그에 호스팅에서 제공하는 공개 API 주소를 적고 GitHub Pages에 배포합니다. 예를 들어 `<meta name="lumen-ai-api" content="https://your-service.example/lumen/api/">`처럼 마지막 `/`까지 적습니다. 이 값이 비어 있으면 GitHub Pages에서는 기존 무료 모드가 열립니다.
 
 ```sh
 node lumen/tests/credits.mjs

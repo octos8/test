@@ -1,13 +1,24 @@
-const aiAvailable=()=>!!document.querySelector('meta[name="lumen-ai"]')
+const aiApiBase=(()=>{
+ if(document.querySelector('meta[name="lumen-ai"]'))return '/lumen/api/'
+ const configured=document.querySelector('meta[name="lumen-ai-api"]')?.content
+ if(!configured||location.protocol!=='https:')return ''
+ try{
+  const url=new URL(configured)
+  if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.pathname!=='/lumen/api/')return ''
+  return url.href
+ }catch{return ''}
+})()
+const aiAvailable=()=>!!aiApiBase
+const aiSessionKey=aiApiBase.startsWith('https:')?'lumen.ai.session:'+aiApiBase:'lumen.ai.session'
 let aiCode='',aiPage=null,aiBusy=false,aiEarlier=false,aiCredits=0,aiTurns=[],aiDraft=null
 function savedAiSession(){
  try{
-  const entry=JSON.parse(sessionStorage.getItem('lumen.ai.session')||'{}')
+  const entry=JSON.parse(sessionStorage.getItem(aiSessionKey)||'{}')
   return {code:entry.code||'',pending:entry.pending||null}
  }catch{return {code:'',pending:null}}
 }
 function saveAiSession(){
- try{sessionStorage.setItem('lumen.ai.session',JSON.stringify({code:aiCode,pending:aiDraft}))}catch{}
+ try{sessionStorage.setItem(aiSessionKey,JSON.stringify({code:aiCode,pending:aiDraft}))}catch{}
 }
 function aiEntry(className='secondary'){
  return aiAvailable()?'<button class="'+className+'" onclick="openAi()">AI 스토리 이어쓰기</button>':''
@@ -26,9 +37,11 @@ function openAi(writeHistory=true){
  else drawAi()
 }
 async function aiCall(path,options={}){
- const response=await fetch('/lumen/api/'+path,{
+ const response=await fetch(aiApiBase+path,{
   ...options,
   headers:{Authorization:'Bearer '+aiCode,...options.headers},
+  credentials:'same-origin',
+  redirect:'error',
   signal:AbortSignal.timeout(125_000),
  })
  const body=await response.json()
@@ -38,7 +51,7 @@ async function aiCall(path,options={}){
 function closeAi(){
  if(aiBusy)return
  aiCode='';aiPage=null;aiDraft=null;aiTurns=[];aiEarlier=false;aiCredits=0
- try{sessionStorage.removeItem('lumen.ai.session')}catch{}
+ try{sessionStorage.removeItem(aiSessionKey)}catch{}
  drawAi()
 }
 async function resumeAi(event){

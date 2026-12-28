@@ -25,13 +25,34 @@ function json(res,status,payload) {
 }
 const publicTurn = ({memory,playerName,companions,stationSignal,...turn}) => turn
 const requestPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const apiMethods = new Map([['/lumen/api/story','GET'],['/lumen/api/turn','POST']])
 
-export function createApp({store,config,generate=writeTurn}) {
+export function createApp({store,config,webOrigin='',generate=writeTurn}) {
+ if(webOrigin){
+  let address
+  try{address=new URL(webOrigin)}catch{}
+  if(address?.protocol!=='https:'||address.origin!==webOrigin)throw new Error('LUMEN_WEB_ORIGIN must be an HTTPS origin without a path or trailing slash.')
+ }
  return createServer(async (req,res) => {
   try {
    const url = new URL(req.url,'http://localhost')
    if (url.pathname.startsWith('/lumen/api/')) {
+    const allowedOrigin=!!webOrigin&&req.headers.origin===webOrigin
+    if(webOrigin)res.setHeader('Vary','Origin')
+    if(allowedOrigin)res.setHeader('Access-Control-Allow-Origin',webOrigin)
     if (!config) throw new GameError(503,'AI 응답 서버가 준비 중이에요.')
+    if(req.method==='OPTIONS'){
+     if(!allowedOrigin)throw new GameError(403,'연결이 허용되지 않은 사이트예요.')
+     const method=apiMethods.get(url.pathname)
+     if(!method)throw new GameError(404,'페이지를 찾을 수 없어요.')
+     if(req.headers['access-control-request-method']!==method)throw new GameError(405,'요청 형식을 확인해 주세요.')
+     res.writeHead(204,{
+      'Access-Control-Allow-Methods':method,
+      'Access-Control-Allow-Headers':'Authorization, Content-Type',
+      'Access-Control-Max-Age':'600'
+     }).end()
+     return
+    }
     const playerAccount = store.account(req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1])
     if (req.method === 'GET' && url.pathname === '/lumen/api/story') {
      const before = Number(url.searchParams.get('before') || Number.MAX_SAFE_INTEGER)

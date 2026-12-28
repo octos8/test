@@ -35,7 +35,7 @@ if (command === 'issue' || command === 'top-up') {
  const config = modelConfig()
  const port = Number(process.env.PORT || 8787)
  const host = process.env.LUMEN_HOST || '127.0.0.1'
- createApp({store,config}).listen(port,host,()=>{
+ createApp({store,config,webOrigin:process.env.LUMEN_WEB_ORIGIN}).listen(port,host,()=>{
   console.log('Lumen listening at http://'+host+':'+port+'/lumen/')
   if (!config) console.log('AI provider not configured. Set LUMEN_MODEL_URL or OPENAI_API_KEY.');
  })
