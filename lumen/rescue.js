@@ -27,7 +27,7 @@ const rescueMissions=[
  {place:'서쪽 버스 차고지',threat:'버스 사이를 달리는 그림자 짐승',people:['정비실의 직원 두 명','막차의 기사 한 명'],sites:['정비실','막차 내부'],firstCount:2,count:3,clue:'마지막 블랙박스에 안전장치를 끄라고 지시한 무전이 남았다. 현장 증언을 받으면 협회에 제출할 수 있다.'},
 ]
 const rescuePatient=/환자|다친(?:분|사람|승객)|부상자|리엘이(?:살핀|치료한|돌본)/
-const rescueMovement=/구조|구해|대피|데려|데리고|모셔|옮겨|구출|업고|빼내|부축|살려/
+const rescueMovement=/구조|구해|대피|데려|데리러|데리고|모셔|옮겨|구출|업고|빼내|부축|살려/
 const rescueQuestion=/어디(?:에)?있|어디(?:에)?갇|몇명|누가갇/
 const warmDrink=/따뜻한.{0,10}마시|마시러|차한잔|차마시/
 function newRescue(){
@@ -51,7 +51,7 @@ function rescueIntent(text){
   intercom:/무전|방송|확성기|소리쳐|목소리|들이니|들리세요|여기요|대답해|연락해|신고|지원(을)?요청/,
   report:/제출|공개|고발|협회에(알|제보|보고)|증언/,
   search:/살펴|둘러|찾아|추적|기록|조사|확인|흔적|단서|들여다|수색|관찰|뛰어간|향한다|들어간|이동|쪽으로가|걸어간/,
-  save:/구해|구조|구하|구출|데려|데리고|모셔|옮겨|업고|대피|부축|빼내|끌어내|탈출시|구한다|밖으로보|끌고|살려|피신/,
+  save:/구해|구조|구하|구출|데려|데리러|데리고|모셔|옮겨|업고|대피|부축|빼내|끌어내|탈출시|구한다|밖으로보|끌고|살려|피신/,
   path:/셔터|출구|통로|비상구|열쇠|문을열|문열|포털|포탈|문을만들|공간을열|우회로|잠금|천장|길을내/,
   shield:/막아|가로막|유인|미끼|벽|방어|보호|엄호|얼려|얼린|묶어|떼어놓|시선|결계|시간을벌/,
   seal:/봉인|닫아|닫는다|게이트를닫|균열을닫|핵을봉/,
@@ -93,6 +93,9 @@ function rescueStep(old,raw){
  const invitations=requestedSummons(raw)
  if(invitations.length&&intent!=='decline')intent='summon'
  const m=rescueMissions[w.mission%rescueMissions.length]
+ const signal=rescueSignals[w.mission%rescueSignals.length]
+ const signalTarget=m.count-1
+ const signalAction=rescueSignalAction(text)
  const left=()=>m.count-w.saved.length
  const remaining=()=>Array.from({length:m.count},(_,index)=>index).filter(index=>!w.saved.includes(index))
  const rescueSite=index=>m.sites[index<m.firstCount?0:1]
@@ -103,6 +106,11 @@ function rescueStep(old,raw){
  const speak=(line,who=speaker,art=null)=>lines.push({line,who,art})
  const tell=(line,art=null)=>lines.push({line,art})
  const end=()=>{
+  if(w.route&&(!old.route||intent==='path')&&!w.signal&&!w.saved.includes(signalTarget)){
+   w.signal='seen'
+   w.contact=true
+   tell(signal.appears)
+  }
   w.speaker=speaker
   return {world:w,lines}
  }
@@ -125,6 +133,7 @@ function rescueStep(old,raw){
   delete w.treatedTarget
   delete w.focusedRescue
   delete w.lastRescued
+  delete w.signal
   const site=rescueMissions[w.mission%rescueMissions.length]
   tell('새 구조 요청 · '+site.place+'\n'+site.people.join('과 ')+'이 연락을 기다린다. 안쪽에는 '+site.threat+'이 보인다.')
   speak(symbol,0)
@@ -214,6 +223,19 @@ function rescueStep(old,raw){
   speak(person.name+'는 아직 여기 없어요. '+person.role+'이고, '+person.ability+' 소환진에 이름을 불러 보세요.',0)
   return end()
  }
+ if(w.signal==='rescued'&&signal.testimony&&intent!=='decline'&&rescueWitnessQuestion(text)){
+  speak(signal.testimony,'승객')
+  return end()
+ }
+ if(w.signal&&intent!=='decline'&&['look','answer'].includes(signalAction)){
+  const response=rescueSignalReply(signal,w.signal,signalAction)
+  if(w.signal!=='rescued'){
+   w.focusedRescue=signalTarget
+   if(signalAction==='answer')w.signal='answered'
+  }
+  speak(response.line,response.who)
+  return end()
+ }
  if(!['decline','save'].includes(intent)&&speaker>=3&&specialtyWords[speaker].test(text)&&!/\?|？/.test(raw)&&!/(왜|뭐야|누구|능력이뭐|도움이돼|할수있어|가능해|안(?:치료|막아|해))/.test(text)){
   specialty(speaker)
   w.trust[speaker]++
@@ -281,11 +303,19 @@ function rescueStep(old,raw){
   if(w.saved.length===m.count){speak('안전선 인원 확인했습니다. 남은 실종자는 없습니다.','역무원');return end()}
   const candidates=remaining()
   const total=/모두|전원|세명|두분|셋다|둘다|한꺼번|한명도|전부|나머지|다밖으로/.test(text)
-  if(!total&&/^(?:그분|그사람|아까그분)(?:은|을|이|부터)/.test(text)&&w.saved.includes(w.lastRescued)){
+  const followsSignal=w.signal&&signalAction==='save'
+  const pointToFirst=text.includes(folded(m.sites[0]))
+  const refersToPassenger=/^(?:그분|그사람|아까그분)(?:은|을|이|부터|제가|내가)/.test(text)
+  const alreadyRescued=w.saved.includes(w.lastRescued)&&(w.focusedRescue==null||w.focusedRescue===w.lastRescued)
+  if(!total&&(followsSignal?w.signal==='rescued':refersToPassenger&&alreadyRescued)){
    speak('그분은 이미 안전선 밖에 있어요. 안에 남은 분은 '+left()+'명이에요.',0)
    return end()
   }
-  const focused=pointToLast?m.count-1:rescuePatient.test(text)?w.treatedTarget??w.focusedRescue:w.focusedRescue
+  let focused=w.focusedRescue
+  if(followsSignal)focused=signalTarget
+  else if(pointToLast)focused=candidates.findLast(index=>index>=m.firstCount)
+  else if(pointToFirst)focused=candidates.find(index=>index<m.firstCount)
+  else if(rescuePatient.test(text))focused=w.treatedTarget??focused
   const target=candidates.includes(focused)?focused:candidates[0]
   const canAll=(w.route||w.barrier||w.sealed)&&total
   const targets=canAll?candidates:[target]
@@ -296,9 +326,14 @@ function rescueStep(old,raw){
   }
   w.saved.push(...targets)
   w.lastRescued=targets.length===1?target:null
+  if(w.lastRescued!==null)w.focusedRescue=w.lastRescued
   const movement=targets.length===1?rescueSite(target)+'에서 한 명을 ':targets.length+'명을 '
   const route=w.route?'확보한 통로를':'직원용 계단을'
   tell((targets.includes(w.treatedTarget)?'리엘에게 응급처치를 받은 사람을 부축했다. ':'')+movement+route+' 따라 안전선 밖으로 옮겼다.'+(left()?' 아직 '+left()+'명이 안에 있다.':''))
+  if(w.signal&&targets.includes(signalTarget)){
+   w.signal='rescued'
+   if(signal.after)tell(signal.after)
+  }
   w.trust[speaker]++;tick();setSafe();return end()
  }
  if(intent==='seal'||intent==='strike'){

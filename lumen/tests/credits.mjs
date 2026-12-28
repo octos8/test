@@ -35,6 +35,7 @@ const request=async (name,body,access=code)=>{
 }
 try{
  assert.match(await (await fetch(origin)).text(),/<meta name="lumen-ai" content="available">/)
+ assert.equal((await fetch(origin+'rescue-leads.js')).status,200)
  assert.equal((await fetch(origin+'server/index.mjs')).status,404)
  assert.equal((await request('story',null,'bad'))[0],401)
  assert.equal((await request('story'))[1].credits,2)
@@ -148,7 +149,7 @@ try{
   return castResponse('리엘','저를 부르셨나요?')
  }))
  assert.equal(attemptsWithoutInvite,2)
- const summoned=await writeTurn({url:'https://example.invalid',model:'test'},[],'리엘을 소환해 줘',async (_,options)=>{
+ const summoned=await writeTurn({url:'https://example.invalid',model:'test'},[],'리엘을 소환해 줘. 부상자를 살펴봐 줘.',async (_,options)=>{
   const data=JSON.parse(options.body)
   const speakers=data.response_format.json_schema.schema.properties.lines.items.properties.speaker.enum
   assert(speakers.includes('리엘'))
@@ -173,6 +174,34 @@ try{
   return castResponse('역무원','예, 무전 잘 들립니다.')
  })
  assert.equal(npc.lines[0].speaker,'역무원')
+
+ const withNoel={...previous[0],companions:[0,6]}
+ const unexpectedModel=()=>assert.fail('A confirmed scene action should use the saved world state')
+ const noel=await writeTurn(null,[],'노엘을 소환해 줘.',unexpectedModel)
+ assert.deepEqual(noel.companions,[0,6])
+ assert.match(noel.lines[0].text,/노엘.*모습이 드러난다/)
+ assert.equal(noel.lines[1].speaker,'노엘')
+ const route=await writeTurn(null,[withNoel],'노엘, 셔터를 받쳐 줘.',unexpectedModel)
+ assert.equal(route.stationSignal,'seen')
+ assert(route.lines.some(line=>line.speaker==='노엘'))
+ assert.match(route.lines.at(-1).text,/승강장 끝.*손전등/)
+ const asked=await writeTurn(null,[{player:'노엘, 셔터를 받쳐 줘.',...route}],'방금 그 신호 뭐예요?',unexpectedModel)
+ assert.match(asked.lines[0].text,/광고판 밑/)
+ assert.equal(asked.stationSignal,'seen')
+ const answered=await writeTurn(null,[{player:'방금 그 신호 뭐예요?',...asked}],'손전등을 두 번 깜빡여 줄게요.',unexpectedModel)
+ assert.equal(answered.stationSignal,'answered')
+ assert.equal(answered.lines[0].speaker,'승객')
+ const rescued=await writeTurn(null,[{player:'손전등을 두 번 깜빡여 줄게요.',...answered}],'그분을 제가 부축해서 데리고 나갈게요.',unexpectedModel)
+ assert.equal(rescued.stationSignal,'rescued')
+ assert.match(rescued.lines.at(-1).text,/협회 출입증/)
+ const witness=await writeTurn(null,[{player:'그분을 제가 부축해서 데리고 나갈게요.',...rescued}],'출입증이 어떻게 생겼어요?',unexpectedModel)
+ assert.match(witness.lines[0].text,/파란 목줄.*역무실 출입 기록/)
+ const talked=await writeTurn({url:'https://example.invalid',model:'test'},[{player:'출입증이 어떻게 생겼어요?',...witness}],'세리아, 잠깐 숨 돌려도 돼요?',async (url,options)=>{
+  const system=JSON.parse(options.body).messages[0].content
+  assert.match(system,/현장에서확인한사실.*이미 안전선 밖/)
+  return provider(url,options)
+ })
+ assert.equal(talked.stationSignal,'rescued')
 
 
 

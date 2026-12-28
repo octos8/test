@@ -6,7 +6,7 @@ import {GameError} from './store.mjs'
 import {writeTurn} from './story.mjs'
 
 const root = dirname(fileURLToPath(new URL('../index.html',import.meta.url)))
-const publicFiles = /^(?:index\.html|(?:stories|summoner|classics|fantasy|season|scenes|episodes|dialogues|talk|voices|chat|roster|rescue|ai|app)\.js|assets\/[\w-]+\.webp)$/
+const publicFiles = /^(?:index\.html|(?:stories|summoner|classics|fantasy|season|scenes|episodes|dialogues|talk|voices|chat|roster|rescue(?:-leads)?|ai|app)\.js|assets\/[\w-]+\.webp)$/
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.webp':'image/webp'}
 async function readJSON(req) {
  const chunks = []
@@ -23,7 +23,7 @@ function json(res,status,payload) {
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
  res.end(JSON.stringify(payload))
 }
-const publicTurn = ({memory,playerName,companions,...turn}) => turn
+const publicTurn = ({memory,playerName,companions,stationSignal,...turn}) => turn
 const requestPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function createApp({store,config,generate=writeTurn}) {

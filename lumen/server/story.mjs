@@ -1,15 +1,19 @@
 import roster from '../roster.js'
+import leads from '../rescue-leads.js'
 
 const {rescueRoster,requestedSummons,namedSummons,rescueNpcRoles}=roster
+const {rescueSignals,rescueSignalAction,rescueSignalReply,rescueWitnessQuestion}=leads
 const direction = `한국어 스토리챗 《F급인 내 소환수는 S급》에서 플레이어를 제외한 인물과 세계를 맡는다. 최신 플레이어 입력을 받은 다음, 새로 일어나는 일이나 NPC의 대답을 적는다. 플레이어의 말과 행동을 복사하거나 대신 정하지 않는다.
 
 청운역에 게이트가 열렸다. 시작 시 대합실 두 명과 승강장 끝 한 명이 고립되어 있다. 소환수는 모두 성인 S급 여성이고 스스로 소환에 응한다. 현장에 있는 소환수만 대사한다. 새 소환 요청이 분명하면 해당 인물이 모습을 드러내고 자기 말투로 인사한다. 이름만 묻는다면 역할과 능력을 알려준다. 역무원, 구조대원, 승객 등 상황에 맞는 조연은 조연 역할을 화자로 써서 짧게 대화시킨다.
 
 오타, 초성, 반말, 다른 언어가 섞여도 직전 대화에서 뜻을 읽는다. 괄호나 별표 속 행동과 대사가 함께 있으면 둘 다 반영한다. 동의에 조건이 붙으면 조건을 우선한다. 거절한 제안은 실행하지 않는다. 캐릭터에게 부탁한 행동은 그 캐릭터가 직접 해 보거나, 바로 못 하는 이유를 말한다. 단순한 인사나 농담에도 상황에 맞게 반응한다. 가리키는 대상이나 의도가 불분명하면 구체적으로 한 번 묻고 장면은 그대로 둔다. 서로 알아가는 대화와 다른 사건으로의 이동을 허용한다.
 
-장소나 인원을 물으면 장면 기록의 장소와 인원을 첫 대사에서 바로 답한다. 아직 구조하지 않았다면 대합실 두 명과 승강장 끝 한 명이 그대로 있다. 명단에 적힌 능력과 직함은 각 인물에 고정돼 있다. 세리아만 빙결의 여왕이고 리엘은 부상자를 치료하는 치유의 성녀다. 플레이어가 부르지 않은 조연을 갑자기 대화에 끼워 넣지 않는다.
+장소나 인원을 물으면 장면 기록의 장소와 인원을 첫 대사에서 바로 답한다. 아직 구조하지 않았다면 대합실 두 명과 승강장 끝 한 명이 그대로 있다. 명단에 적힌 능력과 직함은 각 인물에 고정돼 있다. 세리아만 빙결의 여왕이고 리엘은 부상자를 치료하는 치유의 성녀다.
 
-scene에는 현재 장소, lines에는 캐릭터의 새 반응이나 이어지는 결과를 한두 줄, memory에는 위치, 관계, 플레이어 호칭, 남은 사건과 새로 확인된 사실을 간단히 남긴다. 이미 끝난 일을 반복하지 않는다. 첫 턴에서는 인사를 끝낸 뒤이므로 세리아가 자신을 다시 소개하지 않는다.`
+부탁의 결과를 지금 턴에 보여 준다. 행동으로 실제 상황이 바뀌면 그 결과로 새로 보인 위험, 인물의 반응, 또는 단서 한 가지를 구체적으로 쓴다. 방금 드러난 단서를 플레이어가 가리키면 알아듣고, 직접 고를 수 있게 둔다. 매 턴에 사건을 강제로 일으키거나 선택지를 나열하지 않는다.
+
+scene에는 현재 장소, lines에는 새 반응과 그 결과를 한두 줄, memory에는 위치, 관계, 남은 사건과 직전에 드러난 단서를 남긴다. 인사나 끝난 일을 반복하지 않는다.`
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 const arrivalDirection = `한국어 스토리챗 《F급인 내 소환수는 S급》의 소환 장면을 이어 쓴다. 지금소환에 적힌 이름이 요청에 응해 현장에 도착한다. lines에 새 소환수의 짧은 직접 대사를 반드시 넣는다. 관련소환수에서 그 이름과 일치하는 한 사람의 직함, 말투, 능력을 가져온다. 리엘은 부상자를 치료하는 치유의 성녀다. 추가 부탁이 있으면 소환수가 직접 수행하고, 플레이어가 하겠다고 한 행동은 플레이어에게 남겨 둔다. 이미 진행 중인 목표와 장소를 바꾸지 않는다. memory에는 기존의 중요한 사실, 도착한 소환수, 새로 한 일을 짧게 남긴다.`
 const storyFormat = (speakers,arrivals) => ({
@@ -26,6 +30,51 @@ const storyFormat = (speakers,arrivals) => ({
 })
 const initial = '청운역 승강장. 구조 0명. 역무원이 대합실에 두 명, 승강장 끝에 한 명이 갇혔다고 알렸다. 선로에는 마수가 있고 지상 셔터는 잠겨 있다. 처음부터 동행한 소환수는 세리아다.'
 const opening = '세리아가 이미 자신을 소개하고, 세 명을 함께 구하자고 제안했다.'
+const stationSignal=rescueSignals[0]
+const signalFacts={
+ seen:'노엘이 셔터를 받치고 있다. 승강장 끝 광고판 밑 승객이 손전등으로 신호를 보냈다.',
+ answered:'셔터가 열려 있고, 광고판 밑 승객은 구조 신호에 답했다. 발목을 다쳤고 손전등으로 자리를 알리고 있다.',
+ rescued:'광고판 밑에서 손전등으로 신호를 보내던 승객은 이미 안전선 밖으로 구조됐다.'
+}
+
+function isSummonOnly(player,index){
+ const {name,aliases}=rescueRoster[index]
+ const text=player.normalize('NFC').replace(/[^가-힣]/g,'')
+ return [name,...aliases].some(label=>text.startsWith(label)&&
+  /^(?:님|아|야|을|를)?(?:좀)?(?:소환해(?:줘|요|주세요|줘요)?|소환할게요?|불러(?:줘|줘요|주세요)?|와줘요?|나와줘요?)$/.test(text.slice(label.length)))
+}
+
+// Resolve these scene actions against the saved facts so later turns can refer to the same person.
+function stationSignalTurn(previous,player,present){
+ if(previous&&!/청운역|승강장|대합실|개찰구|역무실|셔터/.test(previous.scene))return null
+ if(/하지마|말고|하지말|아직.*하지|안할래|안해도|기다려/.test(player.replace(/\s/g,'')))return null
+ if(player.trim().split(/[.!?。！？]+(?:\s+|$)|\n+/).filter(Boolean).length!==1)return null
+ const text=player.normalize('NFC').replace(/[^가-힣0-9]/g,'')
+ const stage=previous?.stationSignal
+ if(!stage&&present.has(6)&&/^노엘(?:님|아|은|이)?(?:잠깐)?(?:셔터|출입구)(?:를)?(?:좀)?(?:받쳐|지탱해|받치고있어)(?:주세요|줘요|줘|요|주십시오)?$/.test(text)){
+  return {stage:'seen',lines:[
+   {speaker:'노엘',text:'방패로 받쳤습니다. 셔터 밑으로 한 사람씩 지나갈 수 있습니다.'},
+   {speaker:'서술',text:stationSignal.appears}
+  ]}
+ }
+ if(!stage||/그다음|그리고|보내고|답하고|한뒤/.test(text))return null
+ if(stage==='rescued'&&rescueWitnessQuestion(text))return {stage,lines:[{speaker:'승객',text:stationSignal.testimony}]}
+ const action=rescueSignalAction(text)
+ const talkingAboutSignaller=stage==='answered'||previous.lines.some(line=>line.text===stationSignal.after)
+ const rescuesSignaller=action==='save'||talkingAboutSignaller&&/^(?:아까)?그(?:분|사람)(?:을|은|부터).*(?:데리러|데리고|데려|부축|업고|구할게|구해)/.test(text)
+ if(rescuesSignaller&&!/[?？]/.test(player)&&/[가-힣](?:갈게|올게|갈래|나갈게|구할게|구해줘|옮길게|구조할게)(?:요)?$/.test(text)){
+  if(stage==='rescued')return {stage,lines:[{speaker:'세리아',text:'그분은 이미 안전선 밖에 있어요.'}]}
+  return {stage:'rescued',lines:[
+   {speaker:'서술',text:'승강장 끝의 승객이 체중을 맡긴다. 노엘이 받치고 있는 셔터를 지나자 구조대원이 부축을 이어받는다.'},
+   {speaker:'서술',text:stationSignal.after}
+  ]}
+ }
+ if(action!=='look'&&action!=='answer')return null
+ const response=rescueSignalReply(stationSignal,stage,action)
+ return {stage:stage==='seen'&&action==='answer'?'answered':stage,lines:[
+  {speaker:typeof response.who==='number'?rescueRoster[response.who].name:response.who,text:response.line}
+ ]}
+}
 
 // For a clear pause request, preserve the scene while the model replies.
 function asksToPause(input) {
@@ -119,12 +168,28 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
   }
  }
  const requested=pause?[]:requestedSummons(player)
+ const sceneBeat=!pause&&!requested.length&&stationSignalTurn(previous,player,present)
+ if(sceneBeat)return {
+  playerName,companions:[...present],stationSignal:sceneBeat.stage,
+  scene:previous?.scene||'청운역 승강장',memory:previous?.memory||initial+' '+opening,
+  lines:sceneBeat.lines
+ }
  const named=namedSummons(player)
  const arrivals=requested.filter(index=>!present.has(index))
  const allowed=new Set([...present,...requested])
- const speakers=arrivals.length
-  ?new Set(['서술',...requested.map(index=>rescueRoster[index].name)])
-  :new Set(['서술',...[...allowed].map(index=>rescueRoster[index].name),...rescueNpcRoles])
+ if(arrivals.length===1&&requested.length===1&&isSummonOnly(player,arrivals[0])){
+  const {name,arrival}=rescueRoster[arrivals[0]]
+  return {
+   playerName,companions:[...allowed],
+   ...(previous?.stationSignal?{stationSignal:previous.stationSignal}:{}),
+   scene:previous?.scene||'청운역 승강장',memory:previous?.memory||initial+' '+opening,
+   lines:[{speaker:'서술',text:'소환진이 밝아지자 '+name+'의 모습이 드러난다.'},{speaker:name,text:arrival}]
+  }
+ }
+ const addressed=named.length===1&&[...present].find(index=>new RegExp('^'+rescueRoster[index].name+'(?:님|아|야)?[,\\s]').test(player))
+ let speakers=new Set(['서술',...[...allowed].map(index=>rescueRoster[index].name),...rescueNpcRoles])
+ if(arrivals.length)speakers=new Set(['서술',...requested.map(index=>rescueRoster[index].name)])
+ else if(typeof addressed==='number')speakers=new Set(['서술',rescueRoster[addressed].name])
  const relevant=new Set([...allowed,...named])
  if(!named.length&&/누구|소환수|명단|목록|몇명/.test(player)&&/소환|명단|목록/.test(player)){
   rescueRoster.forEach((_,index)=>relevant.add(index))
@@ -140,6 +205,7 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
   동행:[...present].map(index=>rescueRoster[index].name),
   지금소환:arrivals.map(index=>rescueRoster[index].name),
   관련소환수:rosterContext,
+  ...(previous?.stationSignal?{현장에서확인한사실:signalFacts[previous.stationSignal]}:{}),
   짧은말힌트:hint
  })
  const format=storyFormat(speakers,arrivals.length)
@@ -186,6 +252,7 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
  return {
   playerName,
   companions:[...allowed],
+  ...(previous?.stationSignal?{stationSignal:previous.stationSignal}:{}),
   scene:pause?(previous?.scene||'청운역 승강장'):data.scene.trim(),
   memory:pause?(previous?.memory||initial):data.memory.trim(),
   lines
