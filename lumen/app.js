@@ -420,6 +420,7 @@ function renderRescue(){
   `<div class="rescue-turn"><div class="bubble mine">${escapeHTML(user)}</div>${lines.map(({line,who,art})=>bubble(line,who,art)).join('')}</div>`
  ).join('')
  const status=[world.mission===0&&world.place==='승강장'?'청운역 승강장':world.place,'구조 '+world.saved.length+'/'+incident.count,world.sealed?'게이트 폐쇄':'게이트 개방']
+ if(world.threatStopped&&!world.sealed)status.push('마수 제압')
  if(world.route)status.push('대피로 확보')
  if(world.treated)status.push('응급처치 완료')
  app.innerHTML=`<div class="chat rescue"><div class="head row"><button class="round" aria-label="뒤로" onclick="leave()">${svg('back')}</button>
