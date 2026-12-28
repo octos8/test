@@ -19,7 +19,7 @@ const storyFormat = (speakers,arrivals) => ({
   strict:true,
   schema:object({
    scene:{type:'string',minLength:1,maxLength:40},
-   lines:{type:'array',minItems:1,maxItems:arrivals?Math.max(2,arrivals):3,items:object({speaker:{type:'string',enum:[...speakers]},text:{type:'string',minLength:1,maxLength:arrivals?105:320}})},
+   lines:{type:'array',minItems:1,maxItems:arrivals?Math.max(2,arrivals):3,items:object({speaker:{type:'string',enum:[...speakers]},text:{type:'string',minLength:1,maxLength:arrivals?200:320}})},
    memory:{type:'string',minLength:1,maxLength:arrivals?220:750}
   })
  }

@@ -56,11 +56,11 @@ function rescueIntent(text){
   shield:/막아|가로막|유인|미끼|벽|방어|보호|엄호|얼려|얼린|묶어|떼어놓|시선|결계|시간을벌/,
   seal:/봉인|닫아|닫는다|게이트를닫|균열을닫|핵을봉/,
   strike:/공격|쓰러뜨|물리치|베어|벤다|싸우|싸워|죽여|처치|제압|공략|핵을부/,
-  newJob:/새(로운)?(의뢰|임무|사건)|다음(의뢰|임무|사건)|출동|구조요청(을받|받)|일거리|의뢰받|다시구조/,
+  newJob:/출동|구조요청(을받|받)|일거리|의뢰받|다시구조/,
   stay:/쉬자|쉬어|앉아|기다려|기다린|눈감|지켜본|턴을넘|^대기$|^다음$/,
   outing:/카페|밥먹|먹으러|같이먹|먹자|산책|강변|데이트|커피|저녁먹|식사/,
  }
- if(/다음(의뢰|임무|사건)|새(로운)?(의뢰|임무|사건)/.test(compact))return 'newJob'
+ if(/(?:다음|새(?:로운)?)(?:구조)?(?:의뢰|임무|사건)/.test(compact))return 'newJob'
  if(/대피로|출구|통로|비상구|셔터/.test(compact)&&/뚫|만들|확보|열|부숴|해제|찾/.test(compact)&&!/데려|데리고|모셔|옮겨|업고|빼내|구출|구조하|전원구|대피시/.test(compact))return 'path'
  if(/게이트|균열/.test(compact)&&/봉인|닫/.test(compact)&&!/사람부터|승객부터/.test(compact))return 'seal'
  if((/승객|사람|직원|안내원|대피|구조|부축|전원|모두/.test(compact)||rescuePatient.test(compact))&&rescueMovement.test(compact)&&!/부터(살펴|확인|조사)/.test(compact))return 'save'
