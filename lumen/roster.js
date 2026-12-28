@@ -32,7 +32,11 @@ function namedSummons(text){
 function requestedSummons(text){
  const compact=compactSummonText(text)
  if(/(?:소환|부르|불러).{0,7}(하지마|말고|안하|않|했니|했어|가능|수있|수없|할까)|소환.*(?:방법|목록|리스트|명단|있어|몇명|가능)|안(?:불러|부르|소환)|(?:불러도|소환해도)(?:돼|되)|왜.*소환/.test(compact))return []
- if(!/소환(?:해|하|한|할|시|$)|불러(?:줘|주세요|와|온|오|낸|$)|부른다|부를게|나와(?:줘|주세요|$)|와줄래|와줘|(?:같이|함께)와/.test(compact))return []
+ const invitedForTask=rescueRoster.map((person,index)=>
+  compact.includes(person.name+'을불러')||compact.includes(person.name+'를불러')?index:-1
+ ).filter(index=>index>=0)
+ if(invitedForTask.length)return invitedForTask
+ if(!/소환(?:해|하|한|할|시|$)|불러(?:줘|주세?요|주시|줄래|와|온|오|낸|$)|부른다|부를게|나와(?:줘|주세요|$)|와줄래|와줘|(?:같이|함께)와/.test(compact))return []
  return namedSummons(text)
 }
 

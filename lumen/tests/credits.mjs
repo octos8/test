@@ -157,6 +157,15 @@ try{
   return castResponse('리엘','부상자를 데려와 주세요.')
  })
  assert.deepEqual(summoned.companions,[0,3])
+ const triage=await writeTurn({url:'https://example.invalid',model:'test'},previous,'그럼 승강장 쪽 한 분을 먼저 봐요. 리엘을 불러 치료를 부탁하고 싶어요. 저는 그분을 데리러 갈게요.',async (_,options)=>{
+  const data=JSON.parse(options.body)
+  const snapshot=JSON.parse(data.messages[0].content.split('\n').at(-1))
+  assert.deepEqual(snapshot.지금소환,['리엘'])
+  assert.equal(snapshot.관련소환수.find(person=>person.이름==='리엘').직함,'치유의 성녀')
+  assert(data.response_format.json_schema.schema.properties.lines.items.properties.speaker.enum.includes('리엘'))
+  return castResponse('리엘','승강장 끝에 먼저 가서 부상 상태를 확인할게요.')
+ })
+ assert.deepEqual(triage.companions,[0,3])
  const npc=await writeTurn({url:'https://example.invalid',model:'test'},[{player:'리엘을 소환해 줘',...summoned}],'역무원님, 들려요?',async (_,options)=>{
   const data=JSON.parse(options.body)
   assert.match(data.messages[0].content,/"동행":\["세리아","리엘"\]/)
