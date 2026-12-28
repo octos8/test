@@ -239,7 +239,14 @@ try{
 
 
 
- await assert.rejects(writeTurn({url:'https://example.invalid',model:'test'},[],'시험',async()=>new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}))))
+ const warnings=[]
+ const warn=console.warn
+ try{
+  console.warn=(...fields)=>warnings.push(fields)
+  await assert.rejects(writeTurn({url:'https://example.invalid',model:'test'},[],'시험',async()=>new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}))))
+  await assert.rejects(writeTurn({url:'https://example.invalid',model:'test'},[],'시험',async()=>new Response(JSON.stringify({error:{code:'insufficient_quota',message:'private provider detail'}}),{status:429})),/Model status 429/)
+  assert.deepEqual(warnings.at(-1),['Lumen model request rejected:',429,'insufficient_quota'])
+ }finally{console.warn=warn}
  console.log('AI response contract, credit accounting, duplicate requests, error recovery, session isolation and refill passed')
 }finally{
  await new Promise(resolve=>app.close(resolve))

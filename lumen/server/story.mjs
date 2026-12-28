@@ -3,6 +3,11 @@ import leads from '../rescue-leads.js'
 
 const {rescueRoster,requestedSummons,namedSummons,rescueNpcRoles}=roster
 const {rescueSignals,rescueSignalAction,rescueSignalReply,rescueWitnessQuestion}=leads
+const providerErrorCodes=new Set([
+ 'insufficient_quota','billing_hard_limit_reached','billing_not_active','rate_limit_exceeded',
+ 'invalid_api_key','insufficient_permissions','permission_denied','missing_scope',
+ 'model_not_found','invalid_json_schema','unsupported_parameter','invalid_request_error',
+])
 const direction = `한국어 스토리챗 《F급인 내 소환수는 S급》에서 플레이어를 제외한 인물과 세계를 맡는다. 최신 플레이어 입력을 받은 다음, 새로 일어나는 일이나 NPC의 대답을 적는다. 플레이어의 말과 행동을 복사하거나 대신 정하지 않는다.
 
 청운역에 게이트가 열렸다. 시작 시 대합실 두 명과 승강장 끝 한 명이 고립되어 있다. 소환수는 모두 성인 S급 여성이고 스스로 소환에 응한다. 현장에 있는 소환수만 대사한다. 새 소환 요청이 분명하면 해당 인물이 모습을 드러내고 자기 말투로 인사한다. 이름만 묻는다면 역할과 능력을 알려준다. 역무원, 구조대원, 승객 등 상황에 맞는 조연은 조연 역할을 화자로 써서 짧게 대화시킨다.
@@ -228,8 +233,17 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
    body:JSON.stringify({model:config.model,messages:input,response_format:format,max_tokens:arrivals.length?Math.max(330,90*arrivals.length):650,temperature:attempt?0.25:0.55,
     ...(config.noThinking?{chat_template_kwargs:{enable_thinking:false}}:{})}),
    signal
+  }).catch(error=>{
+   console.warn('Lumen model request failed:',error?.name==='TimeoutError'?'timeout':'connection')
+   throw error
   })
-  if(!result.ok)throw new Error('Model status '+result.status)
+  if(!result.ok){
+   const failure=(await result.json().catch(()=>null))?.error
+   const code=[failure?.code,failure?.type].find(value=>providerErrorCodes.has(value))
+    ||(/missing scopes/i.test(failure?.message||'')?'missing_scope':'unknown')
+   console.warn('Lumen model request rejected:',result.status,code)
+   throw new Error('Model status '+result.status)
+  }
   data=readReply(await result.json(),player,previous,speakers)
   if(data&&arrivals.some(index=>!data.lines.some(line=>{
    const name=rescueRoster[index].name
@@ -239,7 +253,10 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
   }
   if(data)break
  }
- if(!data)throw new Error('Invalid story response')
+ if(!data){
+  console.warn('Lumen model returned an invalid story response.')
+  throw new Error('Invalid story response')
+ }
  const lines=[]
  for(const {speaker,text} of data.lines){
   const trimmed=text.trim()
