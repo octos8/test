@@ -11,6 +11,7 @@ const aiApiBase=(()=>{
 const aiAvailable=()=>!!aiApiBase
 const aiSessionKey=aiApiBase.startsWith('https:')?'lumen.ai.session:'+aiApiBase:'lumen.ai.session'
 let aiCode='',aiPage=null,aiBusy=false,aiEarlier=false,aiCredits=0,aiTurns=[],aiDraft=null
+let aiStartingHostedServer=false
 function savedAiSession(){
  try{
   const entry=JSON.parse(sessionStorage.getItem(aiSessionKey)||'{}')
@@ -24,6 +25,23 @@ function aiEntry(className='secondary'){
  return aiAvailable()?'<button class="'+className+'" onclick="openAi()">AI 스토리 이어쓰기</button>':''
 }
 function aiLinked(){return aiAvailable()&&location.hash==='#ai-summoner'}
+async function startHostedAi(){
+ if(!aiApiBase.startsWith('https:')||aiStartingHostedServer)return
+ aiStartingHostedServer=true
+ try{
+  // A normal page visit can wake the server while the player enters a code.
+  await fetch(new URL('../',aiApiBase),{
+   method:'HEAD',mode:'no-cors',credentials:'omit',cache:'no-store',
+   signal:AbortSignal.timeout(90_000),
+  })
+ }catch{
+  // The authenticated request handles errors when the player opens the story.
+ }finally{
+  aiStartingHostedServer=false
+  const notice=document.querySelector('[data-ai-warmup]')
+  if(notice)notice.textContent=''
+ }
+}
 function openAi(writeHistory=true){
  if(!aiAvailable())return
  if(writeHistory&&location.hash!=='#ai-summoner'){
@@ -34,7 +52,10 @@ function openAi(writeHistory=true){
  aiCode=saved.code
  aiDraft=saved.pending
  if(aiCode&&!aiPage&&!aiBusy)resumeAi()
- else drawAi()
+ else{
+  if(!aiCode&&!aiPage&&!aiBusy)startHostedAi()
+  drawAi()
+ }
 }
 async function aiCall(path,options={}){
  const response=await fetch(aiApiBase+path,{
@@ -83,13 +104,15 @@ function aiBack(){
 function drawAi(notice=''){
  if(!aiLinked())return
  if(!aiPage){
+  const warming=!notice&&!aiBusy&&aiStartingHostedServer
+  const status=notice||(aiBusy?'저장된 대화를 불러오는 중이에요.':warming?'서버에 연결하는 중이에요. 그동안 플레이 코드를 입력할 수 있어요.':'')
   app.innerHTML=`<main class="ai-gate"><button class="round" aria-label="뒤로" onclick="aiBack()">${svg('back')}</button>
   <h1>F급인 내 소환수는 S급</h1><p>대사를 쓰면 AI가 다음 장면을 이어 써요. AI 답변 모드는 무료 스토리와 대화 기록을 따로 저장합니다. 완료된 응답마다 1크레딧이 차감됩니다. AI 응답을 위해 대화가 모델 서비스로 전송됩니다.</p>
   <form class="ai-code" onsubmit="resumeAi(event)">
   <label for="ai-code">플레이 코드</label>
-  <input id="ai-code" type="password" name="code" autocomplete="off" spellcheck="false" required>
+  <input id="ai-code" type="password" name="code" autocomplete="off" spellcheck="false" value="${aiBusy?escapeHTML(aiCode):''}" ${aiBusy?'disabled':''} required>
   <button class="primary" ${aiBusy?'disabled':''}>${aiBusy?'불러오는 중':'스토리 열기'}</button></form>
-  <p class="ai-notice" role="status">${escapeHTML(notice)}</p></main>`
+  <p class="ai-notice" role="status" ${warming?'data-ai-warmup':''}>${escapeHTML(status)}</p></main>`
   return
  }
  const last=aiTurns.at(-1)
@@ -126,6 +149,8 @@ function syncAiControls(){
  if(!aiLinked())return
  const codeSubmit=document.querySelector('.ai-code button')
  if(codeSubmit){codeSubmit.disabled=aiBusy;codeSubmit.textContent=aiBusy?'불러오는 중':'스토리 열기'}
+ const codeInput=document.querySelector('#ai-code')
+ if(codeInput)codeInput.disabled=aiBusy
  document.querySelectorAll('.ai-logout,#ai-line,.ai-chat .composer button').forEach(el=>{
   el.disabled=aiBusy||(!el.classList.contains('ai-logout')&&!aiCredits)
  })
