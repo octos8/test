@@ -23,7 +23,7 @@ function json(res,status,payload) {
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
  res.end(JSON.stringify(payload))
 }
-const publicTurn = ({memory,playerName,companions,stationSignal,...turn}) => turn
+const publicTurn = ({memory,playerName,companions,stationSignal,summonFocus,summonOffer,...turn}) => turn
 const requestPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const apiMethods = new Map([['/lumen/api/story','GET'],['/lumen/api/turn','POST']])
 

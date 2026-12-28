@@ -14,6 +14,8 @@ const direction = `한국어 스토리챗 《F급인 내 소환수는 S급》에
 
 오타, 초성, 반말, 다른 언어가 섞여도 직전 대화에서 뜻을 읽는다. 괄호나 별표 속 행동과 대사가 함께 있으면 둘 다 반영한다. 동의에 조건이 붙으면 조건을 우선한다. 거절한 제안은 실행하지 않는다. 캐릭터에게 부탁한 행동은 그 캐릭터가 직접 해 보거나, 바로 못 하는 이유를 말한다. 단순한 인사나 농담에도 상황에 맞게 반응한다. 가리키는 대상이나 의도가 불분명하면 구체적으로 한 번 묻고 장면은 그대로 둔다. 서로 알아가는 대화와 다른 사건으로의 이동을 허용한다.
 
+소환 대상이 정해졌으면 그 인물의 직접 대사나 행동을 쓴다. 이미 함께 있는 이름을 불렀다면 그 인물이 대답한다. 입장 장면이나 인물의 능력 소개를 반복하지 않는다.
+
 장소나 인원을 물으면 장면 기록의 장소와 인원을 첫 대사에서 바로 답한다. 아직 구조하지 않았다면 대합실 두 명과 승강장 끝 한 명이 그대로 있다. 명단에 적힌 능력과 직함은 각 인물에 고정돼 있다. 세리아만 빙결의 여왕이고 리엘은 부상자를 치료하는 치유의 성녀다.
 
 부탁의 결과를 지금 턴에 보여 준다. 행동으로 실제 상황이 바뀌면 그 결과로 새로 보인 위험, 인물의 반응, 또는 단서 한 가지를 구체적으로 쓴다. 방금 드러난 단서를 플레이어가 가리키면 알아듣고, 직접 고를 수 있게 둔다. 매 턴에 사건을 강제로 일으키거나 선택지를 나열하지 않는다.
@@ -42,11 +44,24 @@ const signalFacts={
  rescued:'광고판 밑에서 손전등으로 신호를 보내던 승객은 이미 안전선 밖으로 구조됐다.'
 }
 
+const summonVerb=/^(?:좀)?(?:불러(?:와(?:봐|줘|주세요)?|봐|줘|주세요)?|데려와(?:봐|줘|주세요)?|소환해(?:봐|줘|주세요)?|소환할게|(?:나)?와줘)(?:요)?$/
+const compactCall=text=>text.normalize('NFC').replace(/[^가-힣ㄱ-ㅎㅏ-ㅣ]/g,'')
+const isContextualSummon=text=>summonVerb.test(compactCall(text).replace(/^(?:그럼|그러면|이제|어서|일단)?(?:그(?:분|사람)(?:을|를)?)?/,''))
+
 function isSummonOnly(player,index){
  const {name,aliases}=rescueRoster[index]
- const text=player.normalize('NFC').replace(/[^가-힣]/g,'')
+ const text=compactCall(player)
  return [name,...aliases].some(label=>text.startsWith(label)&&
-  /^(?:님|아|야|을|를)?(?:좀)?(?:소환해(?:줘|요|주세요|줘요)?|소환할게요?|불러(?:줘|줘요|주세요)?|와줘요?|나와줘요?)$/.test(text.slice(label.length)))
+  summonVerb.test(text.slice(label.length).replace(/^(?:님)?(?:아|야|을|를)?/,'')))
+}
+
+function mentionedCompanion(player){
+ const text=player.normalize('NFC').trim()
+ const mentioned=rescueRoster.map((person,index)=>{
+  if(new RegExp('^'+person.name+'(?:님|아|야)?\\s*[,，:：]').test(text))return -1
+  return text.includes(person.name)?index:-1
+ }).filter(index=>index>=0)
+ return mentioned.length===1?mentioned[0]:undefined
 }
 
 // Resolve these scene actions against the saved facts so later turns can refer to the same person.
@@ -172,28 +187,54 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
    }
   }
  }
- const requested=pause?[]:requestedSummons(player)
- const sceneBeat=!pause&&!requested.length&&stationSignalTurn(previous,player,present)
- if(sceneBeat)return {
-  playerName,companions:[...present],stationSignal:sceneBeat.stage,
-  scene:previous?.scene||'청운역 승강장',memory:previous?.memory||initial+' '+opening,
-  lines:sceneBeat.lines
- }
+ const text=compactCall(player)
+ const nameOnly=rescueRoster.findIndex(person=>new RegExp('^'+person.name+'(?:님|아|야)?$').test(text))
+ const mentioned=nameOnly>=0?nameOnly:mentionedCompanion(player)
+ const previousText=previous?.player||''
+ const recentTarget=previous?.summonFocus??mentionedCompanion(previousText)
+  ??(isContextualSummon(previousText)?mentionedCompanion(history.at(-2)?.player||''):undefined)
+ const [firstClause]=player.trim().split(/[.,!?，。！？\n]+/)
+ const standaloneCall=isContextualSummon(firstClause)
+ const acceptsOffer=previous?.summonOffer&&/^(?:응|ㅇㅇ|그래|좋아|네|예|ㅇㅋ|부탁해|그렇게해)(?:요)?$/.test(text)
+ const calledByContext=!pause&&(standaloneCall||acceptsOffer)&&mentioned===undefined
  const named=namedSummons(player)
+ const explicitTarget=!pause&&named.length===1&&isSummonOnly(player,named[0])?named[0]:undefined
+ let requested=pause?[]:requestedSummons(player)
+ if(explicitTarget!==undefined)requested=[explicitTarget]
+ else if(calledByContext&&recentTarget!==undefined)requested=[recentTarget]
+ const summonFocus=mentioned??(calledByContext?recentTarget:requested.length===1?requested[0]:undefined)
+ const turnState={
+  playerName,scene:previous?.scene||'청운역 승강장',memory:previous?.memory||initial+' '+opening,
+  ...(previous?.stationSignal?{stationSignal:previous.stationSignal}:{}),
+  ...(summonFocus!==undefined?{summonFocus}:{})
+ }
+ const quickReply=(lines, companions=present)=>({...turnState,companions:[...companions],lines})
+ const replyWhenPresent=index=>{
+  const person=rescueRoster[index]
+  return {speaker:person.name,text:person.manner.includes('존댓말')?'네, 여기 있어요. 듣고 있어요.':'응, 여기 있어. 무슨 일이야?'}
+ }
+ if(nameOnly>=0&&!pause){
+  if(present.has(nameOnly))return quickReply([replyWhenPresent(nameOnly)])
+  const {name}=rescueRoster[nameOnly]
+  const particle=(name.charCodeAt(name.length-1)-0xac00)%28?'을':'를'
+  return {...quickReply([{speaker:'세리아',text:name+particle+' 불러 볼까요?'}]),summonOffer:true}
+ }
+ if(calledByContext&&recentTarget===undefined)return quickReply([{speaker:'세리아',text:'누구를 부를까요?'}])
+ const sceneBeat=!pause&&!requested.length&&stationSignalTurn(previous,player,present)
+ if(sceneBeat)return {...quickReply(sceneBeat.lines),stationSignal:sceneBeat.stage}
  const arrivals=requested.filter(index=>!present.has(index))
  const allowed=new Set([...present,...requested])
- if(arrivals.length===1&&requested.length===1&&isSummonOnly(player,arrivals[0])){
-  const {name,arrival}=rescueRoster[arrivals[0]]
-  return {
-   playerName,companions:[...allowed],
-   ...(previous?.stationSignal?{stationSignal:previous.stationSignal}:{}),
-   scene:previous?.scene||'청운역 승강장',memory:previous?.memory||initial+' '+opening,
-   lines:[{speaker:'서술',text:'소환진이 밝아지자 '+name+'의 모습이 드러난다.'},{speaker:name,text:arrival}]
-  }
+ const callOnly=explicitTarget!==undefined||acceptsOffer||calledByContext&&compactCall(firstClause)===text
+ if(requested.length===1&&callOnly){
+  const index=requested[0]
+  if(present.has(index))return quickReply([replyWhenPresent(index)])
+  const {name,arrival}=rescueRoster[index]
+  return quickReply([{speaker:'서술',text:'소환진이 밝아지자 '+name+'의 모습이 드러난다.'},{speaker:name,text:arrival}],allowed)
  }
  const addressed=named.length===1&&[...present].find(index=>new RegExp('^'+rescueRoster[index].name+'(?:님|아|야)?[,\\s]').test(player))
  let speakers=new Set(['서술',...[...allowed].map(index=>rescueRoster[index].name),...rescueNpcRoles])
  if(arrivals.length)speakers=new Set(['서술',...requested.map(index=>rescueRoster[index].name)])
+ else if(calledByContext)speakers=new Set(['서술',rescueRoster[recentTarget].name])
  else if(typeof addressed==='number')speakers=new Set(['서술',rescueRoster[addressed].name])
  const relevant=new Set([...allowed,...named])
  if(!named.length&&/누구|소환수|명단|목록|몇명/.test(player)&&/소환|명단|목록/.test(player)){
@@ -209,6 +250,7 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
   기억:previous?.memory||initial+' '+opening,
   동행:[...present].map(index=>rescueRoster[index].name),
   지금소환:arrivals.map(index=>rescueRoster[index].name),
+  ...(calledByContext?{소환요청대상:rescueRoster[recentTarget].name}:{}),
   관련소환수:rosterContext,
   ...(previous?.stationSignal?{현장에서확인한사실:signalFacts[previous.stationSignal]}:{}),
   짧은말힌트:hint
@@ -267,9 +309,8 @@ export async function writeTurn(config,history,player,fetcher=fetch) {
   firstSpeaker.text=newName+(firstSpeaker.speaker==='세리아'?' 님, ':', ')+firstSpeaker.text
  }
  return {
-  playerName,
+  ...turnState,
   companions:[...allowed],
-  ...(previous?.stationSignal?{stationSignal:previous.stationSignal}:{}),
   scene:pause?(previous?.scene||'청운역 승강장'):data.scene.trim(),
   memory:pause?(previous?.memory||initial):data.memory.trim(),
   lines

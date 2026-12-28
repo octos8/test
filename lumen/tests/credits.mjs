@@ -15,7 +15,7 @@ const generate = (_,history,player) => {
  if (player === '첫 턴') {
   assert.equal(history.length,0)
   return new Promise(resolve => {
-   release=()=>resolve({scene:'대합실',memory:'소환사가 대합실로 이동함',lines:[{speaker:'세리아',text:'이곳이 대합실이에요.'}]})
+   release=()=>resolve({scene:'대합실',memory:'소환사가 대합실로 이동함',summonFocus:3,summonOffer:true,lines:[{speaker:'세리아',text:'이곳이 대합실이에요.'}]})
   })
  }
  assert.equal(history.at(-1).memory,'소환사가 대합실로 이동함')
@@ -85,6 +85,8 @@ try{
  assert.equal(completed.credits,1)
  assert.equal(completed.turn.seq,1)
  assert.equal(completed.turn.memory,undefined)
+ assert.equal(completed.turn.summonFocus,undefined)
+ assert.equal(completed.turn.summonOffer,undefined)
  assert.deepEqual(await request('turn',first),[ok,completed])
  assert.equal(calls,1)
  assert.equal((await request('story',null,stranger))[1].turns.length,0)
@@ -211,6 +213,39 @@ try{
 
  const withNoel={...previous[0],companions:[0,6]}
  const unexpectedModel=()=>assert.fail('A confirmed scene action should use the saved world state')
+ const namedRiel=await writeTurn(null,[],'리엘',unexpectedModel)
+ assert.deepEqual(namedRiel.companions,[0])
+ assert.equal(namedRiel.summonFocus,3)
+ assert.equal(namedRiel.summonOffer,true)
+ assert.equal(namedRiel.lines[0].text,'리엘을 불러 볼까요?')
+ const focusedRiel=[{player:'리엘',...namedRiel}]
+ for(const message of ['불러와봐','그럼 불러줘요','응']){
+  const called=await writeTurn(null,focusedRiel,message,unexpectedModel)
+  assert.deepEqual(called.companions,[0,3])
+  assert(called.lines.some(line=>line.speaker==='리엘'))
+  assert(!called.summonOffer)
+ }
+ const existingRiel=await writeTurn(null,[{...focusedRiel[0],companions:[0,3],summonFocus:undefined,summonOffer:undefined}],'불러와봐',unexpectedModel)
+ assert.deepEqual(existingRiel.companions,[0,3])
+ assert.deepEqual(existingRiel.lines,[{speaker:'리엘',text:'네, 여기 있어요. 듣고 있어요.'}])
+ const olderFailedCall={...previous[0],player:'불러와봐',companions:[0]}
+ const retriedCall=await writeTurn(null,[{...previous[0],player:'리엘'},olderFailedCall],'불러와봐',unexpectedModel)
+ assert.deepEqual(retriedCall.companions,[0,3])
+ assert(retriedCall.lines.some(line=>line.speaker==='리엘'))
+ const addressedRiel=await writeTurn(null,[{player:'리엘, 소환해 줘.',...existingRiel}],'리엘아',unexpectedModel)
+ assert.equal(addressedRiel.lines[0].speaker,'리엘')
+ const directRiel=await writeTurn(null,[],'리엘, 불러와봐.',unexpectedModel)
+ assert.deepEqual(directRiel.companions,[0,3])
+ const notNamedRiel=await writeTurn(null,[{...namedRiel,player:'아까는 연화랑 리엘 얘기를 했어.',summonFocus:undefined,summonOffer:undefined}],'불러와봐',unexpectedModel)
+ assert.deepEqual(notNamedRiel.companions,[0])
+ assert.equal(notNamedRiel.lines[0].text,'누구를 부를까요?')
+ const askRielToHelp=await writeTurn({url:'https://example.invalid',model:'test'},focusedRiel,'불러와봐. 부상자도 봐 달라고 할게.',async(_,options)=>{
+  const {messages}=JSON.parse(options.body)
+  const snapshot=JSON.parse(messages[0].content.split('\n').at(-1))
+  assert.deepEqual(snapshot.지금소환,['리엘'])
+  return castResponse('리엘','왔어요. 먼저 부상자 상태부터 확인할게요.')
+ })
+ assert.deepEqual(askRielToHelp.companions,[0,3])
  const noel=await writeTurn(null,[],'노엘을 소환해 줘.',unexpectedModel)
  assert.deepEqual(noel.companions,[0,6])
  assert.match(noel.lines[0].text,/노엘.*모습이 드러난다/)

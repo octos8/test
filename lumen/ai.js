@@ -116,7 +116,7 @@ function drawAi(notice=''){
   return
  }
  const last=aiTurns.at(-1)
- const status=last?last.seq+'턴 · '+last.scene:'청운역 승강장'
+ const status=last?last.seq+'턴':'청운역 승강장'
  const intro=aiEarlier||aiTurns[0]?.seq>1?'':`<p class="narrative rescue-intro">${escapeHTML(rescueIntro)}</p>
  <div class="speaker">${portrait(summoner.cast[0])}세리아 · 빙결의 여왕</div>${sceneMarkup(['cast',0])}<div class="bubble">${escapeHTML(rescueFirst)}</div>`
  const lines=turn=>turn.lines.map(({speaker,text})=>{
