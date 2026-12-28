@@ -126,6 +126,8 @@ node lumen/server/index.mjs
 2. 호스팅 주소 뒤에 `/lumen/#ai-summoner`를 붙여 AI 모드를 확인합니다. 같은 호스트에서 같은 DB 설정으로 `node lumen/server/index.mjs issue 30`을 실행해 플레이 코드를 발급합니다. 기존 AI 코드와 대화를 옮길 때는 SQLite 백업을 영속 디스크에 복원한 뒤 그 파일을 `LUMEN_DB`로 지정합니다.
 3. `lumen/index.html`의 `lumen-ai-api` 메타 태그에 호스팅에서 제공하는 공개 API 주소를 적고 GitHub Pages에 배포합니다. 예를 들어 `<meta name="lumen-ai-api" content="https://your-service.example/lumen/api/">`처럼 마지막 `/`까지 적습니다. 이 값이 비어 있으면 GitHub Pages에서는 기존 무료 모드가 열립니다.
 
+셸 접속이 없는 시험 호스팅에서는 무작위 24바이트를 Base64URL로 인코딩한 플레이 코드를 별도로 보관하고, 그 코드의 SHA-256 해시만 `LUMEN_TRIAL_CODE_HASH`에 설정할 수 있습니다. 서버가 해당 코드에 크레딧 20개를 한 번 지급합니다. SQLite 파일이 유지되는 동안 서버를 재시작해도 잔액은 초기화되지 않습니다. Render 무료 플랜에서는 재시작이나 재배포 시 파일과 대화 기록이 사라질 수 있습니다.
+
 ```sh
 node lumen/tests/credits.mjs
 ```

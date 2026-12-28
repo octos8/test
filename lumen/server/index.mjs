@@ -32,6 +32,7 @@ if (command === 'issue' || command === 'top-up') {
  }
  store.close()
 } else if (!command) {
+ if(process.env.LUMEN_TRIAL_CODE_HASH)store.seedTrialCode(process.env.LUMEN_TRIAL_CODE_HASH)
  const config = modelConfig()
  const port = Number(process.env.PORT || 8787)
  const host = process.env.LUMEN_HOST || '127.0.0.1'

@@ -1,6 +1,6 @@
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomBytes,randomUUID} from 'node:crypto'
 import {createStore} from '../server/store.mjs'
 import {createApp} from '../server/http.mjs'
 import {writeTurn} from '../server/story.mjs'
@@ -35,6 +35,17 @@ const request=async (name,body,access=code)=>{
  return [response.status,await response.json()]
 }
 try{
+ const trialCode=randomBytes(24).toString('base64url')
+ const trialHash=createHash('sha256').update(trialCode).digest('hex')
+ assert.throws(()=>store.seedTrialCode(trialCode),/LUMEN_TRIAL_CODE_HASH/)
+ store.seedTrialCode(trialHash)
+ const trial=store.account(trialCode)
+ assert.equal(trial.credits,20)
+ const trialNonce=randomUUID()
+ const reservedTrial=store.reserve(trial.id,trialNonce,'테스트')
+ store.complete(trial.id,reservedTrial.lease,trialNonce,'테스트',{scene:'청운역',lines:[]})
+ store.seedTrialCode(trialHash)
+ assert.equal(store.account(trialCode).credits,19)
  assert.throws(()=>createApp({store,webOrigin:'https://octos8.github.io/test/'}),/LUMEN_WEB_ORIGIN/)
  const preflight=(source,name,method)=>fetch(origin+'api/'+name,{
   method:'OPTIONS',headers:{Origin:source,'Access-Control-Request-Method':method,'Access-Control-Request-Headers':'authorization, content-type'}

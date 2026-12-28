@@ -50,6 +50,11 @@ export function createStore(path) {
   db.prepare('INSERT INTO accounts (id,code_hash,credits) VALUES (?,?,?)').run(randomUUID(),digest(code),credits)
   return code
  }
+ function seedTrialCode(hash) {
+  if(!/^[a-f0-9]{64}$/.test(hash))throw new Error('LUMEN_TRIAL_CODE_HASH must be a lowercase SHA-256 digest.')
+  db.prepare('INSERT INTO accounts (id,code_hash,credits) VALUES (?,?,20) ON CONFLICT(code_hash) DO NOTHING')
+   .run(randomUUID(),hash)
+ }
  function account(code) {
   if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(code)) throw new GameError(401,'유효한 플레이 코드가 필요해요.')
   const found = db.prepare('SELECT * FROM accounts WHERE code_hash = ?').get(digest(code))
@@ -93,5 +98,5 @@ export function createStore(path) {
    return {completed:{seq:next,player,...response},credits:row.credits-1}
   })
  }
- return {issue,account,addCredits,latest,reserve,release,complete,close:()=>db.close()}
+ return {issue,seedTrialCode,account,addCredits,latest,reserve,release,complete,close:()=>db.close()}
 }
